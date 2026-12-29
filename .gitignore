@@ -1,0 +1,7 @@
+DeskTray.exe
+*.pdb
+*.log
+data/
+.vs/
+bin/
+obj/

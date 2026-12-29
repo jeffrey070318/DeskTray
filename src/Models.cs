@@ -1,0 +1,388 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Runtime.Serialization;
+using System.Runtime.Serialization.Json;
+using System.Text;
+using System.Windows.Media;
+using Microsoft.VisualBasic.FileIO;
+
+namespace DeskTray
+{
+    [DataContract]
+    internal class AppConfig
+    {
+        [DataMember]
+        public double Left;
+
+        [DataMember]
+        public double Top;
+
+        [DataMember]
+        public double Width;
+
+        [DataMember]
+        public double Height;
+
+        [DataMember]
+        public int TintAlpha;
+
+        [DataMember]
+        public int BaseR;
+
+        [DataMember]
+        public int BaseG;
+
+        [DataMember]
+        public int BaseB;
+
+        [DataMember]
+        public string DropMode;
+
+        [DataMember]
+        public bool IsLocked;
+
+        [DataMember]
+        public double TodoRowRatio;
+
+        [DataMember]
+        public double NotesRowRatio;
+
+        [DataMember]
+        public double InboxRowRatio;
+
+        public AppConfig()
+        {
+            Left = -1;
+            Top = -1;
+            Width = 360;
+            Height = 660;
+            TintAlpha = 72;
+            BaseR = 20;
+            BaseG = 20;
+            BaseB = 20;
+            DropMode = "move";
+            IsLocked = false;
+            TodoRowRatio = 1.2;
+            NotesRowRatio = 1.0;
+            InboxRowRatio = 1.1;
+        }
+
+        public void Normalize()
+        {
+            if (Width < 260) Width = 360;
+            if (Height < 360) Height = 660;
+            if (TintAlpha < 16 || TintAlpha > 216) TintAlpha = 72;
+            if (BaseR < 0 || BaseR > 255) BaseR = 20;
+            if (BaseG < 0 || BaseG > 255) BaseG = 20;
+            if (BaseB < 0 || BaseB > 255) BaseB = 20;
+            if (DropMode != "move" && DropMode != "copy") DropMode = "move";
+            if (TodoRowRatio < 0.2) TodoRowRatio = 1.2;
+            if (NotesRowRatio < 0.2) NotesRowRatio = 1.0;
+            if (InboxRowRatio < 0.2) InboxRowRatio = 1.1;
+        }
+    }
+
+    [DataContract]
+    internal class TodoItem
+    {
+        [DataMember]
+        public string Id;
+
+        [DataMember]
+        public string Text;
+
+        [DataMember]
+        public bool Done;
+
+        [DataMember]
+        public bool Pinned;
+
+        [DataMember]
+        public string CreatedAt;
+
+        public TodoItem()
+        {
+            Id = Guid.NewGuid().ToString("N");
+            Text = string.Empty;
+            CreatedAt = DateTime.UtcNow.ToString("o");
+        }
+    }
+
+    internal class InboxEntry
+    {
+        public string Name;
+        public string FullPath;
+        public bool IsDirectory;
+        public string SizeText;
+        public string ModifiedText;
+        public ImageSource Icon;
+    }
+
+    /* 管理程序同级 data\ 目录下的配置、待办、笔记与真实 Inbox 文件夹 */
+    internal class DataStore
+    {
+        public string DataDir;
+        public string ConfigPath;
+        public string TodosPath;
+        public string NotesPath;
+        public string InboxDir;
+        public string ErrorLogPath;
+
+        public DataStore(string baseDir)
+        {
+            DataDir = Path.Combine(baseDir, "data");
+            ConfigPath = Path.Combine(DataDir, "config.json");
+            TodosPath = Path.Combine(DataDir, "todos.json");
+            NotesPath = Path.Combine(DataDir, "notes.md");
+            InboxDir = Path.Combine(DataDir, "inbox");
+            ErrorLogPath = Path.Combine(DataDir, "error.log");
+            EnsureLayout();
+        }
+
+        public void EnsureLayout()
+        {
+            Directory.CreateDirectory(DataDir);
+            Directory.CreateDirectory(InboxDir);
+            if (!File.Exists(NotesPath))
+            {
+                File.WriteAllText(NotesPath, string.Empty, new UTF8Encoding(false));
+            }
+        }
+
+        public AppConfig LoadConfig()
+        {
+            AppConfig cfg = LoadJson<AppConfig>(ConfigPath);
+            if (cfg == null)
+            {
+                cfg = new AppConfig();
+                SaveConfig(cfg);
+            }
+            else
+            {
+                cfg.Normalize();
+            }
+            return cfg;
+        }
+
+        public void SaveConfig(AppConfig config)
+        {
+            config.Normalize();
+            SaveJson<AppConfig>(ConfigPath, config);
+        }
+
+        public List<TodoItem> LoadTodos()
+        {
+            List<TodoItem> items = LoadJson<List<TodoItem>>(TodosPath);
+            return items != null ? items : new List<TodoItem>();
+        }
+
+        public void SaveTodos(List<TodoItem> items)
+        {
+            SaveJson<List<TodoItem>>(TodosPath, items);
+        }
+
+        public string LoadNotes()
+        {
+            if (!File.Exists(NotesPath))
+            {
+                return string.Empty;
+            }
+            return File.ReadAllText(NotesPath, Encoding.UTF8);
+        }
+
+        public void SaveNotes(string text)
+        {
+            File.WriteAllText(NotesPath, text != null ? text : string.Empty, new UTF8Encoding(false));
+        }
+
+        public List<InboxEntry> LoadInboxEntries()
+        {
+            Directory.CreateDirectory(InboxDir);
+            List<InboxEntry> list = new List<InboxEntry>();
+
+            string[] dirs = Directory.GetDirectories(InboxDir);
+            Array.Sort(dirs, StringComparer.OrdinalIgnoreCase);
+            foreach (string d in dirs)
+            {
+                DirectoryInfo di = new DirectoryInfo(d);
+                if ((di.Attributes & FileAttributes.Hidden) != 0)
+                {
+                    continue;
+                }
+                InboxEntry entry = new InboxEntry();
+                entry.Name = di.Name;
+                entry.FullPath = di.FullName;
+                entry.IsDirectory = true;
+                entry.SizeText = "文件夹";
+                entry.ModifiedText = di.LastWriteTime.ToString("MM-dd HH:mm");
+                entry.Icon = NativeMethods.GetShellIcon(di.FullName, true);
+                list.Add(entry);
+            }
+
+            string[] files = Directory.GetFiles(InboxDir);
+            Array.Sort(files, StringComparer.OrdinalIgnoreCase);
+            foreach (string f in files)
+            {
+                FileInfo fi = new FileInfo(f);
+                if ((fi.Attributes & FileAttributes.Hidden) != 0)
+                {
+                    continue;
+                }
+                InboxEntry entry = new InboxEntry();
+                entry.Name = fi.Name;
+                entry.FullPath = fi.FullName;
+                entry.IsDirectory = false;
+                entry.SizeText = FormatSize(fi.Length);
+                entry.ModifiedText = fi.LastWriteTime.ToString("MM-dd HH:mm");
+                entry.Icon = NativeMethods.GetShellIcon(fi.FullName, false);
+                list.Add(entry);
+            }
+
+            return list;
+        }
+
+        public bool IsDirectlyInInbox(string path)
+        {
+            string parent = Path.GetDirectoryName(Path.GetFullPath(path));
+            string inboxFull = Path.GetFullPath(InboxDir).TrimEnd(Path.DirectorySeparatorChar);
+            return parent != null && string.Equals(parent.TrimEnd(Path.DirectorySeparatorChar), inboxFull, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /* 跨盘符移动/复制至 inbox\，重名时自动追加序号防止覆盖 */
+        public string TransferIntoInbox(string sourcePath, bool move)
+        {
+            bool isDir = Directory.Exists(sourcePath);
+            if (!isDir && !File.Exists(sourcePath))
+            {
+                return null;
+            }
+            if (IsDirectlyInInbox(sourcePath))
+            {
+                return null;
+            }
+
+            string fileName = Path.GetFileName(sourcePath.TrimEnd(Path.DirectorySeparatorChar));
+            string targetPath = ResolveUniquePath(InboxDir, fileName, isDir);
+
+            if (isDir)
+            {
+                if (move)
+                {
+                    FileSystem.MoveDirectory(sourcePath, targetPath, UIOption.OnlyErrorDialogs, UICancelOption.DoNothing);
+                }
+                else
+                {
+                    FileSystem.CopyDirectory(sourcePath, targetPath, UIOption.OnlyErrorDialogs, UICancelOption.DoNothing);
+                }
+                return targetPath;
+            }
+
+            if (move)
+            {
+                FileSystem.MoveFile(sourcePath, targetPath, UIOption.OnlyErrorDialogs, UICancelOption.DoNothing);
+            }
+            else
+            {
+                FileSystem.CopyFile(sourcePath, targetPath, UIOption.OnlyErrorDialogs, UICancelOption.DoNothing);
+            }
+            return targetPath;
+        }
+
+        public void SendToRecycleBin(InboxEntry entry)
+        {
+            if (entry.IsDirectory)
+            {
+                if (Directory.Exists(entry.FullPath))
+                {
+                    FileSystem.DeleteDirectory(entry.FullPath, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
+                }
+                return;
+            }
+            if (File.Exists(entry.FullPath))
+            {
+                FileSystem.DeleteFile(entry.FullPath, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
+            }
+        }
+
+        public void LogError(Exception ex)
+        {
+            try
+            {
+                Directory.CreateDirectory(DataDir);
+                string line = string.Format("[{0}] {1}{2}", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"), ex.ToString(), Environment.NewLine);
+                File.AppendAllText(ErrorLogPath, line, new UTF8Encoding(false));
+            }
+            catch
+            {
+            }
+        }
+
+        private static string ResolveUniquePath(string dir, string name, bool isDir)
+        {
+            string candidate = Path.Combine(dir, name);
+            if (!File.Exists(candidate) && !Directory.Exists(candidate))
+            {
+                return candidate;
+            }
+
+            string stem = isDir ? name : Path.GetFileNameWithoutExtension(name);
+            string ext = isDir ? string.Empty : Path.GetExtension(name);
+            for (int i = 2; i < 10000; i++)
+            {
+                string next = Path.Combine(dir, string.Format("{0} ({1}){2}", stem, i, ext));
+                if (!File.Exists(next) && !Directory.Exists(next))
+                {
+                    return next;
+                }
+            }
+            return Path.Combine(dir, string.Format("{0}_{1}{2}", stem, Guid.NewGuid().ToString("N").Substring(0, 6), ext));
+        }
+
+        private static string FormatSize(long bytes)
+        {
+            if (bytes < 1024) return string.Format("{0} B", bytes);
+            if (bytes < 1024 * 1024) return string.Format("{0:0.#} KB", bytes / 1024.0);
+            if (bytes < 1024L * 1024L * 1024L) return string.Format("{0:0.#} MB", bytes / (1024.0 * 1024.0));
+            return string.Format("{0:0.##} GB", bytes / (1024.0 * 1024.0 * 1024.0));
+        }
+
+        private static T LoadJson<T>(string path) where T : class
+        {
+            if (!File.Exists(path))
+            {
+                return null;
+            }
+            try
+            {
+                byte[] bytes = File.ReadAllBytes(path);
+                using (MemoryStream ms = new MemoryStream(bytes))
+                {
+                    DataContractJsonSerializer ser = new DataContractJsonSerializer(typeof(T));
+                    return ser.ReadObject(ms) as T;
+                }
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static void SaveJson<T>(string path, T obj)
+        {
+            string tmpPath = path + ".tmp";
+            using (MemoryStream ms = new MemoryStream())
+            {
+                DataContractJsonSerializer ser = new DataContractJsonSerializer(typeof(T));
+                ser.WriteObject(ms, obj);
+                File.WriteAllBytes(tmpPath, ms.ToArray());
+            }
+            if (File.Exists(path))
+            {
+                File.Replace(tmpPath, path, null);
+                return;
+            }
+            File.Move(tmpPath, path);
+        }
+    }
+}
