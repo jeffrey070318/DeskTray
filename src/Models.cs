@@ -37,6 +37,9 @@ namespace DeskTray
         public int BaseB;
 
         [DataMember]
+        public string BlurMode;
+
+        [DataMember]
         public string DropMode;
 
         [DataMember]
@@ -58,9 +61,10 @@ namespace DeskTray
             Width = 360;
             Height = 660;
             TintAlpha = 72;
-            BaseR = 20;
-            BaseG = 20;
-            BaseB = 20;
+            BaseR = 0;
+            BaseG = 0;
+            BaseB = 0;
+            BlurMode = "blur";
             DropMode = "move";
             IsLocked = false;
             TodoRowRatio = 1.2;
@@ -73,9 +77,10 @@ namespace DeskTray
             if (Width < 260) Width = 360;
             if (Height < 360) Height = 660;
             if (TintAlpha < 16 || TintAlpha > 216) TintAlpha = 72;
-            if (BaseR < 0 || BaseR > 255) BaseR = 20;
-            if (BaseG < 0 || BaseG > 255) BaseG = 20;
-            if (BaseB < 0 || BaseB > 255) BaseB = 20;
+            if (BaseR < 0 || BaseR > 255) BaseR = 0;
+            if (BaseG < 0 || BaseG > 255) BaseG = 0;
+            if (BaseB < 0 || BaseB > 255) BaseB = 0;
+            if (BlurMode != "blur" && BlurMode != "acrylic") BlurMode = "blur";
             if (DropMode != "move" && DropMode != "copy") DropMode = "move";
             if (TodoRowRatio < 0.2) TodoRowRatio = 1.2;
             if (NotesRowRatio < 0.2) NotesRowRatio = 1.0;
