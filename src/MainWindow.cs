@@ -72,10 +72,10 @@ namespace DeskTray
         private static readonly System.Windows.Media.Brush BrushTextSecondary = CreateBrush(215, 240, 240, 240);
         private static readonly System.Windows.Media.Brush BrushTextMuted = CreateBrush(165, 225, 225, 225);
         private static readonly System.Windows.Media.Brush BrushAccent = CreateBrush(255, 90, 200, 250);
-        private static readonly System.Windows.Media.Brush BrushCardBg = CreateBrush(26, 0, 0, 0);
-        private static readonly System.Windows.Media.Brush BrushCardBorder = CreateBrush(32, 255, 255, 255);
+        private static readonly System.Windows.Media.Brush BrushCardBg = CreateBrush(12, 0, 0, 0);
+        private static readonly System.Windows.Media.Brush BrushCardBorder = CreateBrush(38, 255, 255, 255);
         private static readonly System.Windows.Media.Brush BrushDropBorder = CreateBrush(180, 90, 200, 250);
-        private static readonly System.Windows.Media.Brush BrushInputBg = CreateBrush(38, 0, 0, 0);
+        private static readonly System.Windows.Media.Brush BrushInputBg = CreateBrush(22, 0, 0, 0);
         private static readonly System.Windows.Media.Brush BrushHoverBg = CreateBrush(36, 255, 255, 255);
         private static readonly System.Windows.Media.Brush BrushOuterBorder = CreateBrush(44, 255, 255, 255);
         private static readonly System.Windows.Media.Brush BrushTransparent = System.Windows.Media.Brushes.Transparent;
@@ -270,7 +270,7 @@ namespace DeskTray
             right.VerticalAlignment = VerticalAlignment.Center;
 
             Button minusBtn = CreateIconButton("−", "降低不透明度");
-            minusBtn.Click += delegate { AdjustAlpha(-12); };
+            minusBtn.Click += delegate { AdjustAlpha(-8); };
             right.Children.Add(minusBtn);
 
             _alphaLabel = new TextBlock();
@@ -282,7 +282,7 @@ namespace DeskTray
             right.Children.Add(_alphaLabel);
 
             Button plusBtn = CreateIconButton("+", "提高不透明度");
-            plusBtn.Click += delegate { AdjustAlpha(12); };
+            plusBtn.Click += delegate { AdjustAlpha(8); };
             right.Children.Add(plusBtn);
 
             _blurBtn = CreateIconButton("轻", "切换轻模糊(任务栏风) / 亚克力磨砂");
@@ -1271,7 +1271,7 @@ namespace DeskTray
 
         private void AdjustAlpha(int delta)
         {
-            int next = Math.Max(16, Math.Min(216, _config.TintAlpha + delta));
+            int next = Math.Max(0, Math.Min(216, _config.TintAlpha + delta));
             if (next == _config.TintAlpha)
             {
                 return;
