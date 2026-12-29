@@ -66,17 +66,17 @@ namespace DeskTray
         private TextBlock _inboxEmptyText;
         private StackPanel _inboxListPanel;
 
-        private static readonly System.Windows.Media.Brush BrushTextPrimary = CreateBrush(250, 255, 255, 255);
-        private static readonly System.Windows.Media.Brush BrushTextSecondary = CreateBrush(225, 245, 245, 245);
-        private static readonly System.Windows.Media.Brush BrushTextMuted = CreateBrush(180, 232, 232, 232);
-        private static readonly System.Windows.Media.Brush BrushAccent = CreateBrush(255, 90, 200, 250);
+        private static readonly System.Windows.Media.Brush BrushTextPrimary = CreateBrush(245, 47, 41, 40);
+        private static readonly System.Windows.Media.Brush BrushTextSecondary = CreateBrush(205, 67, 59, 57);
+        private static readonly System.Windows.Media.Brush BrushTextMuted = CreateBrush(170, 92, 82, 80);
+        private static readonly System.Windows.Media.Brush BrushAccent = CreateBrush(255, 36, 120, 156);
         private static readonly System.Windows.Media.Brush BrushCardBg = System.Windows.Media.Brushes.Transparent;
-        private static readonly System.Windows.Media.Brush BrushCardBorder = CreateBrush(40, 255, 255, 255);
-        private static readonly System.Windows.Media.Brush BrushDivider = CreateBrush(56, 255, 255, 255);
-        private static readonly System.Windows.Media.Brush BrushDropBorder = CreateBrush(190, 90, 200, 250);
+        private static readonly System.Windows.Media.Brush BrushCardBorder = CreateBrush(64, 74, 64, 62);
+        private static readonly System.Windows.Media.Brush BrushDivider = CreateBrush(52, 74, 64, 62);
+        private static readonly System.Windows.Media.Brush BrushDropBorder = CreateBrush(200, 36, 120, 156);
         private static readonly System.Windows.Media.Brush BrushInputBg = System.Windows.Media.Brushes.Transparent;
-        private static readonly System.Windows.Media.Brush BrushHoverBg = CreateBrush(36, 255, 255, 255);
-        private static readonly System.Windows.Media.Brush BrushOuterBorder = CreateBrush(68, 255, 255, 255);
+        private static readonly System.Windows.Media.Brush BrushHoverBg = CreateBrush(28, 47, 41, 40);
+        private static readonly System.Windows.Media.Brush BrushOuterBorder = CreateBrush(76, 74, 64, 62);
         private static readonly System.Windows.Media.Brush BrushTransparent = System.Windows.Media.Brushes.Transparent;
         private static readonly System.Windows.Media.Effects.DropShadowEffect TextShadow = CreateTextShadow();
 
@@ -382,7 +382,7 @@ namespace DeskTray
 
             Border inputWrap = new Border();
             inputWrap.Background = BrushInputBg;
-            inputWrap.BorderBrush = CreateBrush(80, 255, 255, 255);
+            inputWrap.BorderBrush = CreateBrush(92, 74, 64, 62);
             inputWrap.BorderThickness = new Thickness(0, 0, 0, 1);
             inputWrap.CornerRadius = new CornerRadius(0);
             inputWrap.Padding = new Thickness(2, 4, 2, 4);
@@ -777,8 +777,8 @@ namespace DeskTray
             checkBox.Height = 14;
             checkBox.CornerRadius = new CornerRadius(3);
             checkBox.BorderThickness = new Thickness(1);
-            checkBox.BorderBrush = item.Done ? BrushAccent : CreateBrush(130, 230, 230, 230);
-            checkBox.Background = item.Done ? CreateBrush(160, 90, 200, 250) : BrushTransparent;
+            checkBox.BorderBrush = item.Done ? BrushAccent : CreateBrush(150, 74, 64, 62);
+            checkBox.Background = item.Done ? CreateBrush(200, 36, 120, 156) : BrushTransparent;
             checkBox.Margin = new Thickness(0, 1, 8, 0);
             checkBox.VerticalAlignment = VerticalAlignment.Center;
             checkBox.Cursor = Cursors.Hand;
@@ -1250,7 +1250,7 @@ namespace DeskTray
 
         private void UpdateModeVisuals()
         {
-            _modeDot.Fill = _isTopmost ? BrushAccent : CreateBrush(140, 230, 230, 230);
+            _modeDot.Fill = _isTopmost ? BrushAccent : CreateBrush(150, 74, 64, 62);
             _pinBtn.Foreground = _isTopmost ? BrushAccent : BrushTextSecondary;
             _lockBtn.Foreground = _config.IsLocked ? BrushAccent : BrushTextSecondary;
         }
@@ -1505,10 +1505,9 @@ namespace DeskTray
         private static System.Windows.Media.Effects.DropShadowEffect CreateTextShadow()
         {
             System.Windows.Media.Effects.DropShadowEffect fx = new System.Windows.Media.Effects.DropShadowEffect();
-            fx.Color = Colors.Black;
-            fx.BlurRadius = 4;
-            fx.ShadowDepth = 1;
-            fx.Direction = 270;
+            fx.Color = System.Windows.Media.Color.FromRgb(255, 252, 245);
+            fx.BlurRadius = 3;
+            fx.ShadowDepth = 0;
             fx.Opacity = 0.65;
             fx.Freeze();
             return fx;
