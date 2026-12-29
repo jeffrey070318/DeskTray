@@ -30,7 +30,6 @@ namespace DeskTray
         private HwndSource _hwndSource;
         private bool _isTopmost;
         private bool _isExiting;
-        private bool _isResizingOrMoving;
         private bool _suppressNoteSave;
 
         private Forms.NotifyIcon _trayIcon;
@@ -48,7 +47,6 @@ namespace DeskTray
 
         private Ellipse _modeDot;
         private TextBlock _alphaLabel;
-        private Button _blurBtn;
         private Button _pinBtn;
         private Button _lockBtn;
 
@@ -68,17 +66,19 @@ namespace DeskTray
         private TextBlock _inboxEmptyText;
         private StackPanel _inboxListPanel;
 
-        private static readonly System.Windows.Media.Brush BrushTextPrimary = CreateBrush(248, 255, 255, 255);
-        private static readonly System.Windows.Media.Brush BrushTextSecondary = CreateBrush(215, 240, 240, 240);
-        private static readonly System.Windows.Media.Brush BrushTextMuted = CreateBrush(165, 225, 225, 225);
+        private static readonly System.Windows.Media.Brush BrushTextPrimary = CreateBrush(250, 255, 255, 255);
+        private static readonly System.Windows.Media.Brush BrushTextSecondary = CreateBrush(225, 245, 245, 245);
+        private static readonly System.Windows.Media.Brush BrushTextMuted = CreateBrush(180, 232, 232, 232);
         private static readonly System.Windows.Media.Brush BrushAccent = CreateBrush(255, 90, 200, 250);
-        private static readonly System.Windows.Media.Brush BrushCardBg = CreateBrush(12, 0, 0, 0);
-        private static readonly System.Windows.Media.Brush BrushCardBorder = CreateBrush(38, 255, 255, 255);
-        private static readonly System.Windows.Media.Brush BrushDropBorder = CreateBrush(180, 90, 200, 250);
-        private static readonly System.Windows.Media.Brush BrushInputBg = CreateBrush(22, 0, 0, 0);
+        private static readonly System.Windows.Media.Brush BrushCardBg = System.Windows.Media.Brushes.Transparent;
+        private static readonly System.Windows.Media.Brush BrushCardBorder = CreateBrush(40, 255, 255, 255);
+        private static readonly System.Windows.Media.Brush BrushDivider = CreateBrush(56, 255, 255, 255);
+        private static readonly System.Windows.Media.Brush BrushDropBorder = CreateBrush(190, 90, 200, 250);
+        private static readonly System.Windows.Media.Brush BrushInputBg = System.Windows.Media.Brushes.Transparent;
         private static readonly System.Windows.Media.Brush BrushHoverBg = CreateBrush(36, 255, 255, 255);
-        private static readonly System.Windows.Media.Brush BrushOuterBorder = CreateBrush(44, 255, 255, 255);
+        private static readonly System.Windows.Media.Brush BrushOuterBorder = CreateBrush(68, 255, 255, 255);
         private static readonly System.Windows.Media.Brush BrushTransparent = System.Windows.Media.Brushes.Transparent;
+        private static readonly System.Windows.Media.Effects.DropShadowEffect TextShadow = CreateTextShadow();
 
         public MainWindow(DataStore store)
         {
@@ -107,8 +107,8 @@ namespace DeskTray
         {
             Title = "DeskTray";
             WindowStyle = WindowStyle.None;
-            AllowsTransparency = false;
-            ResizeMode = ResizeMode.NoResize;
+            AllowsTransparency = true;
+            ResizeMode = ResizeMode.CanResize;
             Background = BrushTransparent;
             ShowInTaskbar = false;
             FontFamily = new System.Windows.Media.FontFamily("Microsoft YaHei UI");
@@ -170,7 +170,7 @@ namespace DeskTray
             _rootBorder = new Border();
             _rootBorder.BorderThickness = new Thickness(1);
             _rootBorder.BorderBrush = BrushOuterBorder;
-            _rootBorder.CornerRadius = new CornerRadius(8);
+            _rootBorder.CornerRadius = new CornerRadius(12);
             _rootBorder.Margin = new Thickness(0);
             _rootBorder.Background = CreateBrush((byte)_config.TintAlpha, (byte)_config.BaseR, (byte)_config.BaseG, (byte)_config.BaseB);
             _rootBorder.Padding = new Thickness(12, 8, 12, 12);
@@ -189,16 +189,16 @@ namespace DeskTray
             _inboxRow = new RowDefinition { Height = new GridLength(_config.InboxRowRatio, GridUnitType.Star), MinHeight = 104 };
 
             _contentGrid.RowDefinitions.Add(_todoRow);
-            _contentGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(7) });
+            _contentGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(9) });
             _contentGrid.RowDefinitions.Add(_notesRow);
-            _contentGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(7) });
+            _contentGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(9) });
             _contentGrid.RowDefinitions.Add(_inboxRow);
 
             UIElement todoCard = BuildTodoCard();
             Grid.SetRow(todoCard, 0);
             _contentGrid.Children.Add(todoCard);
 
-            GridSplitter sp1 = BuildSplitter();
+            UIElement sp1 = BuildSplitter();
             Grid.SetRow(sp1, 1);
             _contentGrid.Children.Add(sp1);
 
@@ -206,7 +206,7 @@ namespace DeskTray
             Grid.SetRow(notesCard, 2);
             _contentGrid.Children.Add(notesCard);
 
-            GridSplitter sp2 = BuildSplitter();
+            UIElement sp2 = BuildSplitter();
             Grid.SetRow(sp2, 3);
             _contentGrid.Children.Add(sp2);
 
@@ -225,7 +225,8 @@ namespace DeskTray
         {
             Grid bar = new Grid();
             bar.Background = BrushTransparent;
-            bar.Margin = new Thickness(0, 0, 0, 4);
+            bar.Effect = TextShadow;
+            bar.Margin = new Thickness(0, 0, 0, 2);
             bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
@@ -285,17 +286,6 @@ namespace DeskTray
             plusBtn.Click += delegate { AdjustAlpha(8); };
             right.Children.Add(plusBtn);
 
-            _blurBtn = CreateIconButton("轻", "切换轻模糊(任务栏风) / 亚克力磨砂");
-            _blurBtn.Margin = new Thickness(4, 0, 0, 0);
-            _blurBtn.Click += delegate
-            {
-                _config.BlurMode = _config.BlurMode == "blur" ? "acrylic" : "blur";
-                ApplyCurrentBackdrop(_isResizingOrMoving);
-                UpdateModeVisuals();
-                SaveCurrentConfig();
-            };
-            right.Children.Add(_blurBtn);
-
             _pinBtn = CreateIconButton("置", "切换置顶呼出 / 贴回壁纸 (Alt+Q)");
             _pinBtn.Margin = new Thickness(4, 0, 0, 0);
             _pinBtn.Click += delegate { ToggleMode(); };
@@ -320,17 +310,31 @@ namespace DeskTray
             return bar;
         }
 
-        private GridSplitter BuildSplitter()
+        private UIElement BuildSplitter()
         {
+            Grid wrap = new Grid();
+            wrap.Height = 9;
+            wrap.Background = BrushTransparent;
+
+            Border line = new Border();
+            line.Height = 1;
+            line.Background = BrushDivider;
+            line.VerticalAlignment = VerticalAlignment.Center;
+            line.Margin = new Thickness(2, 0, 2, 0);
+            line.IsHitTestVisible = false;
+            wrap.Children.Add(line);
+
             GridSplitter splitter = new GridSplitter();
-            splitter.Height = 7;
+            splitter.Height = 9;
             splitter.HorizontalAlignment = HorizontalAlignment.Stretch;
             splitter.VerticalAlignment = VerticalAlignment.Center;
             splitter.Background = BrushTransparent;
             splitter.ResizeDirection = GridResizeDirection.Rows;
             splitter.ShowsPreview = false;
             splitter.DragCompleted += delegate { ScheduleConfigSave(); };
-            return splitter;
+            wrap.Children.Add(splitter);
+
+            return wrap;
         }
 
         private UIElement BuildTodoCard()
@@ -378,10 +382,10 @@ namespace DeskTray
 
             Border inputWrap = new Border();
             inputWrap.Background = BrushInputBg;
-            inputWrap.BorderBrush = BrushCardBorder;
-            inputWrap.BorderThickness = new Thickness(1);
-            inputWrap.CornerRadius = new CornerRadius(6);
-            inputWrap.Padding = new Thickness(8, 4, 8, 4);
+            inputWrap.BorderBrush = CreateBrush(80, 255, 255, 255);
+            inputWrap.BorderThickness = new Thickness(0, 0, 0, 1);
+            inputWrap.CornerRadius = new CornerRadius(0);
+            inputWrap.Padding = new Thickness(2, 4, 2, 4);
             inputWrap.Margin = new Thickness(0, 0, 0, 6);
 
             Grid inputGrid = new Grid();
@@ -513,7 +517,11 @@ namespace DeskTray
             _inboxCard.AllowDrop = true;
             _inboxCard.DragEnter += OnInboxDragOver;
             _inboxCard.DragOver += OnInboxDragOver;
-            _inboxCard.DragLeave += delegate { _inboxCard.BorderBrush = BrushCardBorder; };
+            _inboxCard.DragLeave += delegate
+            {
+                _inboxCard.BorderThickness = new Thickness(0);
+                _inboxCard.BorderBrush = BrushTransparent;
+            };
             _inboxCard.Drop += OnInboxDrop;
 
             Grid grid = new Grid();
@@ -1036,13 +1044,15 @@ namespace DeskTray
             bool invert = (e.KeyStates & DragDropKeyStates.ControlKey) == DragDropKeyStates.ControlKey;
             bool move = (_config.DropMode == "move") != invert;
             e.Effects = move ? DragDropEffects.Move : DragDropEffects.Copy;
+            _inboxCard.BorderThickness = new Thickness(1);
             _inboxCard.BorderBrush = BrushDropBorder;
             e.Handled = true;
         }
 
         private void OnInboxDrop(object sender, DragEventArgs e)
         {
-            _inboxCard.BorderBrush = BrushCardBorder;
+            _inboxCard.BorderThickness = new Thickness(0);
+            _inboxCard.BorderBrush = BrushTransparent;
             if (!e.Data.GetDataPresent(DataFormats.FileDrop))
             {
                 return;
@@ -1116,8 +1126,7 @@ namespace DeskTray
             }
 
             NativeMethods.ApplyToolWindowStyle(_hwnd);
-            NativeMethods.EnableDarkGlassFrame(_hwnd);
-            ApplyCurrentBackdrop(false);
+            ApplyCurrentBackdrop();
             NativeMethods.AttachToDesktop(_hwnd);
             NativeMethods.RegisterHotKey(_hwnd, HotkeyId, NativeMethods.MOD_ALT | NativeMethods.MOD_NOREPEAT, NativeMethods.VK_Q);
         }
@@ -1143,18 +1152,6 @@ namespace DeskTray
             {
                 if (!IsVisible) Show();
                 SetTopmostMode(true);
-                handled = true;
-                return IntPtr.Zero;
-            }
-
-            if (msg == NativeMethods.WM_ERASEBKGND)
-            {
-                handled = true;
-                return new IntPtr(1);
-            }
-
-            if (msg == NativeMethods.WM_NCCALCSIZE && wParam != IntPtr.Zero)
-            {
                 handled = true;
                 return IntPtr.Zero;
             }
@@ -1191,17 +1188,8 @@ namespace DeskTray
                 }
             }
 
-            if (msg == NativeMethods.WM_ENTERSIZEMOVE)
-            {
-                _isResizingOrMoving = true;
-                ApplyCurrentBackdrop(true);
-                return IntPtr.Zero;
-            }
-
             if (msg == NativeMethods.WM_EXITSIZEMOVE)
             {
-                _isResizingOrMoving = false;
-                ApplyCurrentBackdrop(false);
                 ScheduleConfigSave();
                 return IntPtr.Zero;
             }
@@ -1263,8 +1251,6 @@ namespace DeskTray
         private void UpdateModeVisuals()
         {
             _modeDot.Fill = _isTopmost ? BrushAccent : CreateBrush(140, 230, 230, 230);
-            _blurBtn.Content = _config.BlurMode == "acrylic" ? "磨" : "轻";
-            _blurBtn.Foreground = _config.BlurMode == "acrylic" ? BrushAccent : BrushTextSecondary;
             _pinBtn.Foreground = _isTopmost ? BrushAccent : BrushTextSecondary;
             _lockBtn.Foreground = _config.IsLocked ? BrushAccent : BrushTextSecondary;
         }
@@ -1277,7 +1263,7 @@ namespace DeskTray
                 return;
             }
             _config.TintAlpha = next;
-            ApplyCurrentBackdrop(_isResizingOrMoving);
+            ApplyCurrentBackdrop();
             UpdateAlphaVisual();
             ScheduleConfigSave();
         }
@@ -1288,18 +1274,12 @@ namespace DeskTray
             _alphaLabel.Text = string.Format("{0}%", pct);
         }
 
-        private void ApplyCurrentBackdrop(bool dragFallback)
+        private void ApplyCurrentBackdrop()
         {
             if (_rootBorder != null)
             {
                 _rootBorder.Background = CreateBrush((byte)_config.TintAlpha, (byte)_config.BaseR, (byte)_config.BaseG, (byte)_config.BaseB);
             }
-            if (_hwnd == IntPtr.Zero)
-            {
-                return;
-            }
-            bool useAcrylic = !dragFallback && _config.BlurMode == "acrylic";
-            NativeMethods.ApplyBackdrop(_hwnd, useAcrylic);
         }
 
         private void FlushNotes()
@@ -1399,10 +1379,11 @@ namespace DeskTray
         {
             Border card = new Border();
             card.Background = BrushCardBg;
-            card.BorderBrush = BrushCardBorder;
-            card.BorderThickness = new Thickness(1);
-            card.CornerRadius = new CornerRadius(8);
-            card.Padding = new Thickness(10, 8, 10, 8);
+            card.BorderBrush = BrushTransparent;
+            card.BorderThickness = new Thickness(0);
+            card.CornerRadius = new CornerRadius(6);
+            card.Padding = new Thickness(2, 6, 2, 6);
+            card.Effect = TextShadow;
             return card;
         }
 
@@ -1519,6 +1500,18 @@ namespace DeskTray
             System.Windows.Media.SolidColorBrush brush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(a, r, g, b));
             brush.Freeze();
             return brush;
+        }
+
+        private static System.Windows.Media.Effects.DropShadowEffect CreateTextShadow()
+        {
+            System.Windows.Media.Effects.DropShadowEffect fx = new System.Windows.Media.Effects.DropShadowEffect();
+            fx.Color = Colors.Black;
+            fx.BlurRadius = 4;
+            fx.ShadowDepth = 1;
+            fx.Direction = 270;
+            fx.Opacity = 0.65;
+            fx.Freeze();
+            return fx;
         }
     }
 }
