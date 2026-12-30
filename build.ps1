@@ -25,12 +25,14 @@ if ($sources.Count -eq 0) {
 }
 
 $outExe = Join-Path $root 'DeskTray.exe'
+$manifest = Join-Path $root 'src\app.manifest'
 $argsList = @(
     '/target:winexe',
     '/platform:x64',
     '/optimize+',
     '/utf8output',
     '/nologo',
+    "/win32manifest:$manifest",
     "/out:$outExe"
 )
 foreach ($r in $refs) {
