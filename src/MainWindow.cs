@@ -1310,6 +1310,7 @@ namespace DeskTray
             if (TodoItem.TryParseDueDate(item.DueDate, out dueDt))
             {
                 int diff = (dueDt.Date - DateTime.Today).Days;
+                string datePrefix = dueDt.ToString("M.d");
                 string badgeText;
                 System.Windows.Media.Brush badgeBrush;
                 System.Windows.Media.Brush badgeBg;
@@ -1317,27 +1318,27 @@ namespace DeskTray
 
                 if (diff > 1)
                 {
-                    badgeText = string.Format("剩 {0} 天", diff);
+                    badgeText = string.Format("{0} 剩{1}天", datePrefix, diff);
                     badgeBrush = item.Done ? BrushTextMuted : BrushDueNormal;
                     badgeBg = BrushDueNormalBg;
                 }
                 else if (diff == 1)
                 {
-                    badgeText = "剩 1 天";
+                    badgeText = string.Format("{0} 剩1天", datePrefix);
                     badgeBrush = item.Done ? BrushTextMuted : BrushDueSoon;
                     badgeBg = item.Done ? BrushDueNormalBg : BrushDueSoonBg;
                     badgeWeight = FontWeights.Bold;
                 }
                 else if (diff == 0)
                 {
-                    badgeText = "今天截止";
+                    badgeText = string.Format("{0} 今天", datePrefix);
                     badgeBrush = item.Done ? BrushTextMuted : BrushDueSoon;
                     badgeBg = item.Done ? BrushDueNormalBg : BrushDueSoonBg;
                     badgeWeight = FontWeights.Bold;
                 }
                 else
                 {
-                    badgeText = string.Format("超期 {0} 天", -diff);
+                    badgeText = string.Format("{0} 超期{1}天", datePrefix, -diff);
                     badgeBrush = item.Done ? BrushTextMuted : BrushDueOverdue;
                     badgeBg = item.Done ? BrushDueNormalBg : BrushDueOverdueBg;
                     badgeWeight = FontWeights.Bold;
