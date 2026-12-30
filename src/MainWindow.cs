@@ -654,7 +654,7 @@ namespace JustFrame.DeskTray
             Grid.SetColumn(vLine, 1);
             columnsGrid.Children.Add(vLine);
 
-            UIElement anytimeCol = BuildTodoColumn("随时", "暂无随时待办", out _todoAnytimeCountText, out _todoAnytimePanel, out _todoAnytimeEmptyPill);
+            UIElement anytimeCol = BuildTodoColumn("RightNow", "暂无 RightNow", out _todoAnytimeCountText, out _todoAnytimePanel, out _todoAnytimeEmptyPill);
             Grid.SetColumn(anytimeCol, 2);
             columnsGrid.Children.Add(anytimeCol);
 
@@ -1674,7 +1674,7 @@ namespace JustFrame.DeskTray
             if (hasDue)
             {
                 MenuItem clearDateMi = new MenuItem();
-                clearDateMi.Header = "清除截止日期（移至随时）";
+                clearDateMi.Header = "清除截止日期（移至 RightNow）";
                 clearDateMi.Click += delegate
                 {
                     item.DueDate = null;
