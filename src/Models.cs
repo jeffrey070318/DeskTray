@@ -59,10 +59,10 @@ namespace DeskTray
             Top = -1;
             Width = 430;
             Height = 760;
-            TintAlpha = 76;
-            BaseR = 252;
-            BaseG = 248;
-            BaseB = 240;
+            TintAlpha = 102;
+            BaseR = 253;
+            BaseG = 249;
+            BaseB = 242;
             DropMode = "move";
             IsLocked = false;
             TodoRowRatio = 1.2;
@@ -74,10 +74,10 @@ namespace DeskTray
         {
             if (Width < 280) Width = 430;
             if (Height < 380) Height = 760;
-            if (TintAlpha < 0 || TintAlpha > 216) TintAlpha = 76;
-            if (BaseR < 0 || BaseR > 255) BaseR = 252;
-            if (BaseG < 0 || BaseG > 255) BaseG = 248;
-            if (BaseB < 0 || BaseB > 255) BaseB = 240;
+            if (TintAlpha < 0 || TintAlpha > 216) TintAlpha = 102;
+            if (BaseR < 0 || BaseR > 255) BaseR = 253;
+            if (BaseG < 0 || BaseG > 255) BaseG = 249;
+            if (BaseB < 0 || BaseB > 255) BaseB = 242;
             if (DropMode != "move" && DropMode != "copy") DropMode = "move";
             if (TodoRowRatio < 0.2) TodoRowRatio = 1.2;
             if (NotesRowRatio < 0.2) NotesRowRatio = 1.0;
