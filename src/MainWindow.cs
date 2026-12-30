@@ -49,7 +49,10 @@ namespace JustFrame.DeskTray
 
         private Border _rootBorder;
         private Grid _contentGrid;
-        private RowDefinition _todoRow;
+        private ColumnDefinition _leftCol;
+        private ColumnDefinition _rightCol;
+        private RowDefinition _todoDdlRow;
+        private RowDefinition _todoAnytimeRow;
         private RowDefinition _notesRow;
         private RowDefinition _inboxRow;
 
@@ -166,8 +169,8 @@ namespace JustFrame.DeskTray
             SnapsToDevicePixels = true;
             TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
             TextOptions.SetTextRenderingMode(this, TextRenderingMode.Auto);
-            MinWidth = 420;
-            MinHeight = 400;
+            MinWidth = 540;
+            MinHeight = 360;
             Width = _config.Width;
             Height = _config.Height;
 
@@ -247,35 +250,37 @@ namespace JustFrame.DeskTray
             outerGrid.Children.Add(clockBar);
 
             _contentGrid = new Grid();
-            _todoRow = new RowDefinition { Height = new GridLength(_config.TodoRowRatio, GridUnitType.Star), MinHeight = 96 };
-            _notesRow = new RowDefinition { Height = new GridLength(_config.NotesRowRatio, GridUnitType.Star), MinHeight = 84 };
-            _inboxRow = new RowDefinition { Height = new GridLength(_config.InboxRowRatio, GridUnitType.Star), MinHeight = 104 };
-
-            _contentGrid.RowDefinitions.Add(_todoRow);
-            _contentGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(12) });
-            _contentGrid.RowDefinitions.Add(_notesRow);
-            _contentGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(12) });
-            _contentGrid.RowDefinitions.Add(_inboxRow);
+            _leftCol = new ColumnDefinition { Width = new GridLength(_config.LeftColRatio, GridUnitType.Star), MinWidth = 240 };
+            _rightCol = new ColumnDefinition { Width = new GridLength(_config.RightColRatio, GridUnitType.Star), MinWidth = 260 };
+            _contentGrid.ColumnDefinitions.Add(_leftCol);
+            _contentGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) });
+            _contentGrid.ColumnDefinitions.Add(_rightCol);
 
             UIElement todoCard = BuildTodoCard();
-            Grid.SetRow(todoCard, 0);
+            Grid.SetColumn(todoCard, 0);
             _contentGrid.Children.Add(todoCard);
 
-            UIElement sp1 = BuildSplitter();
-            Grid.SetRow(sp1, 1);
-            _contentGrid.Children.Add(sp1);
+            AddVerticalSplitter(_contentGrid, 1);
+
+            Grid rightGrid = new Grid();
+            _notesRow = new RowDefinition { Height = new GridLength(_config.NotesRowRatio, GridUnitType.Star), MinHeight = 110 };
+            _inboxRow = new RowDefinition { Height = new GridLength(_config.InboxRowRatio, GridUnitType.Star), MinHeight = 110 };
+            rightGrid.RowDefinitions.Add(_notesRow);
+            rightGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(12) });
+            rightGrid.RowDefinitions.Add(_inboxRow);
 
             UIElement notesCard = BuildNotesCard();
-            Grid.SetRow(notesCard, 2);
-            _contentGrid.Children.Add(notesCard);
+            Grid.SetRow(notesCard, 0);
+            rightGrid.Children.Add(notesCard);
 
-            UIElement sp2 = BuildSplitter();
-            Grid.SetRow(sp2, 3);
-            _contentGrid.Children.Add(sp2);
+            AddHorizontalSplitter(rightGrid, 1);
 
             UIElement inboxCard = BuildInboxCard();
-            Grid.SetRow(inboxCard, 4);
-            _contentGrid.Children.Add(inboxCard);
+            Grid.SetRow(inboxCard, 2);
+            rightGrid.Children.Add(inboxCard);
+
+            Grid.SetColumn(rightGrid, 2);
+            _contentGrid.Children.Add(rightGrid);
 
             Grid.SetRow(_contentGrid, 2);
             outerGrid.Children.Add(_contentGrid);
@@ -464,19 +469,19 @@ namespace JustFrame.DeskTray
             }
         }
 
-        private UIElement BuildSplitter()
+        /* 装饰线与 GridSplitter 必须作为 parent 的直接子元素，才能正确调整相邻行列 */
+        private void AddHorizontalSplitter(Grid parent, int row)
         {
-            Grid wrap = new Grid();
-            wrap.Height = 12;
-            wrap.Background = BrushTransparent;
+            Grid visual = new Grid();
+            visual.Height = 12;
+            visual.IsHitTestVisible = false;
 
             Border line = new Border();
             line.Height = 1;
             line.Background = BrushDividerLine;
             line.VerticalAlignment = VerticalAlignment.Center;
             line.Margin = new Thickness(4, 0, 4, 0);
-            line.IsHitTestVisible = false;
-            wrap.Children.Add(line);
+            visual.Children.Add(line);
 
             Border grip = new Border();
             grip.Width = 30;
@@ -487,8 +492,10 @@ namespace JustFrame.DeskTray
             grip.BorderThickness = new Thickness(0.5);
             grip.HorizontalAlignment = HorizontalAlignment.Center;
             grip.VerticalAlignment = VerticalAlignment.Center;
-            grip.IsHitTestVisible = false;
-            wrap.Children.Add(grip);
+            visual.Children.Add(grip);
+
+            Grid.SetRow(visual, row);
+            parent.Children.Add(visual);
 
             GridSplitter splitter = new GridSplitter();
             splitter.Height = 12;
@@ -496,11 +503,51 @@ namespace JustFrame.DeskTray
             splitter.VerticalAlignment = VerticalAlignment.Center;
             splitter.Background = BrushTransparent;
             splitter.ResizeDirection = GridResizeDirection.Rows;
+            splitter.ResizeBehavior = GridResizeBehavior.PreviousAndNext;
             splitter.ShowsPreview = false;
             splitter.DragCompleted += delegate { ScheduleConfigSave(); };
-            wrap.Children.Add(splitter);
+            Grid.SetRow(splitter, row);
+            parent.Children.Add(splitter);
+        }
 
-            return wrap;
+        private void AddVerticalSplitter(Grid parent, int col)
+        {
+            Grid visual = new Grid();
+            visual.Width = 14;
+            visual.IsHitTestVisible = false;
+
+            Border line = new Border();
+            line.Width = 1;
+            line.Background = BrushVerticalDividerLine;
+            line.HorizontalAlignment = HorizontalAlignment.Center;
+            line.Margin = new Thickness(0, 4, 0, 4);
+            visual.Children.Add(line);
+
+            Border grip = new Border();
+            grip.Width = 3;
+            grip.Height = 30;
+            grip.CornerRadius = new CornerRadius(1.5);
+            grip.Background = CreateBrush(145, 255, 255, 255);
+            grip.BorderBrush = CreateBrush(72, 38, 74, 48);
+            grip.BorderThickness = new Thickness(0.5);
+            grip.HorizontalAlignment = HorizontalAlignment.Center;
+            grip.VerticalAlignment = VerticalAlignment.Center;
+            visual.Children.Add(grip);
+
+            Grid.SetColumn(visual, col);
+            parent.Children.Add(visual);
+
+            GridSplitter splitter = new GridSplitter();
+            splitter.Width = 14;
+            splitter.HorizontalAlignment = HorizontalAlignment.Center;
+            splitter.VerticalAlignment = VerticalAlignment.Stretch;
+            splitter.Background = BrushTransparent;
+            splitter.ResizeDirection = GridResizeDirection.Columns;
+            splitter.ResizeBehavior = GridResizeBehavior.PreviousAndNext;
+            splitter.ShowsPreview = false;
+            splitter.DragCompleted += delegate { ScheduleConfigSave(); };
+            Grid.SetColumn(splitter, col);
+            parent.Children.Add(splitter);
         }
 
         private UIElement BuildTodoCard()
@@ -636,30 +683,25 @@ namespace JustFrame.DeskTray
             Grid.SetRow(inputWrap, 1);
             grid.Children.Add(inputWrap);
 
-            Grid columnsGrid = new Grid();
-            columnsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.35, GridUnitType.Star) });
-            columnsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(10) });
-            columnsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.0, GridUnitType.Star) });
+            Grid splitGrid = new Grid();
+            _todoDdlRow = new RowDefinition { Height = new GridLength(_config.TodoDdlRowRatio, GridUnitType.Star), MinHeight = 76 };
+            _todoAnytimeRow = new RowDefinition { Height = new GridLength(_config.TodoAnytimeRowRatio, GridUnitType.Star), MinHeight = 68 };
+            splitGrid.RowDefinitions.Add(_todoDdlRow);
+            splitGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(12) });
+            splitGrid.RowDefinitions.Add(_todoAnytimeRow);
 
             UIElement ddlCol = BuildTodoColumn("DDL", "暂无 DDL", out _todoDdlCountText, out _todoDdlPanel, out _todoDdlEmptyPill);
-            Grid.SetColumn(ddlCol, 0);
-            columnsGrid.Children.Add(ddlCol);
+            Grid.SetRow(ddlCol, 0);
+            splitGrid.Children.Add(ddlCol);
 
-            Border vLine = new Border();
-            vLine.Width = 1;
-            vLine.HorizontalAlignment = HorizontalAlignment.Center;
-            vLine.Margin = new Thickness(0, 4, 0, 4);
-            vLine.Background = BrushVerticalDividerLine;
-            vLine.IsHitTestVisible = false;
-            Grid.SetColumn(vLine, 1);
-            columnsGrid.Children.Add(vLine);
+            AddHorizontalSplitter(splitGrid, 1);
 
             UIElement anytimeCol = BuildTodoColumn("RightNow", "暂无 RightNow", out _todoAnytimeCountText, out _todoAnytimePanel, out _todoAnytimeEmptyPill);
-            Grid.SetColumn(anytimeCol, 2);
-            columnsGrid.Children.Add(anytimeCol);
+            Grid.SetRow(anytimeCol, 2);
+            splitGrid.Children.Add(anytimeCol);
 
-            Grid.SetRow(columnsGrid, 2);
-            grid.Children.Add(columnsGrid);
+            Grid.SetRow(splitGrid, 2);
+            grid.Children.Add(splitGrid);
 
             card.Child = grid;
             return card;
@@ -2491,9 +2533,18 @@ namespace JustFrame.DeskTray
                 _config.Height = ActualHeight > 0 ? ActualHeight : Height;
             }
 
-            if (_todoRow.ActualHeight > 0 && _notesRow.ActualHeight > 0 && _inboxRow.ActualHeight > 0)
+            if (_leftCol != null && _rightCol != null && _leftCol.ActualWidth > 0 && _rightCol.ActualWidth > 0)
             {
-                _config.TodoRowRatio = _todoRow.ActualHeight;
+                _config.LeftColRatio = _leftCol.ActualWidth;
+                _config.RightColRatio = _rightCol.ActualWidth;
+            }
+            if (_todoDdlRow != null && _todoAnytimeRow != null && _todoDdlRow.ActualHeight > 0 && _todoAnytimeRow.ActualHeight > 0)
+            {
+                _config.TodoDdlRowRatio = _todoDdlRow.ActualHeight;
+                _config.TodoAnytimeRowRatio = _todoAnytimeRow.ActualHeight;
+            }
+            if (_notesRow != null && _inboxRow != null && _notesRow.ActualHeight > 0 && _inboxRow.ActualHeight > 0)
+            {
                 _config.NotesRowRatio = _notesRow.ActualHeight;
                 _config.InboxRowRatio = _inboxRow.ActualHeight;
             }
