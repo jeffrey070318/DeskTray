@@ -251,7 +251,7 @@ namespace JustFrame.DeskTray
             outerGrid.Children.Add(clockBar);
 
             _contentGrid = new Grid();
-            _leftCol = new ColumnDefinition { Width = new GridLength(_config.LeftColRatio, GridUnitType.Star), MinWidth = 210 };
+            _leftCol = new ColumnDefinition { Width = new GridLength(_config.LeftColRatio, GridUnitType.Star), MinWidth = 185 };
             _rightCol = new ColumnDefinition { Width = new GridLength(_config.RightColRatio, GridUnitType.Star), MinWidth = 260 };
             _contentGrid.ColumnDefinitions.Add(_leftCol);
             _contentGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) });
@@ -609,7 +609,7 @@ namespace JustFrame.DeskTray
 
             Grid textWrap = new Grid();
             TextBlock placeholder = new TextBlock();
-            placeholder.Text = "回车添加待办... (右侧选日期)";
+            placeholder.Text = "回车添加待办...";
             placeholder.FontSize = 13;
             placeholder.FontWeight = FontWeights.Normal;
             placeholder.Foreground = BrushTextMuted;
