@@ -70,6 +70,7 @@ namespace JustFrame.DeskTray
         private string _pendingDueDate;
         private StackPanel _todoDdlPanel;
         private StackPanel _todoAnytimePanel;
+        private ScrollViewer _todoAnytimeScroller;
         private TextBlock _todoDdlCountText;
         private TextBlock _todoAnytimeCountText;
         private Border _todoDdlEmptyPill;
@@ -250,7 +251,7 @@ namespace JustFrame.DeskTray
             outerGrid.Children.Add(clockBar);
 
             _contentGrid = new Grid();
-            _leftCol = new ColumnDefinition { Width = new GridLength(_config.LeftColRatio, GridUnitType.Star), MinWidth = 240 };
+            _leftCol = new ColumnDefinition { Width = new GridLength(_config.LeftColRatio, GridUnitType.Star), MinWidth = 210 };
             _rightCol = new ColumnDefinition { Width = new GridLength(_config.RightColRatio, GridUnitType.Star), MinWidth = 260 };
             _contentGrid.ColumnDefinitions.Add(_leftCol);
             _contentGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) });
@@ -608,8 +609,8 @@ namespace JustFrame.DeskTray
 
             Grid textWrap = new Grid();
             TextBlock placeholder = new TextBlock();
-            placeholder.Text = "回车添加待办... (可点右侧选截止日期)";
-            placeholder.FontSize = 13.5;
+            placeholder.Text = "回车添加待办... (右侧选日期)";
+            placeholder.FontSize = 13;
             placeholder.FontWeight = FontWeights.Normal;
             placeholder.Foreground = BrushTextMuted;
             placeholder.IsHitTestVisible = false;
@@ -620,7 +621,7 @@ namespace JustFrame.DeskTray
             _todoInput.BorderThickness = new Thickness(0);
             _todoInput.Foreground = BrushTextPrimary;
             _todoInput.CaretBrush = BrushTextPrimary;
-            _todoInput.FontSize = 13.5;
+            _todoInput.FontSize = 13;
             _todoInput.FontWeight = FontWeights.Normal;
             _todoInput.VerticalContentAlignment = VerticalAlignment.Center;
             _todoInput.TextChanged += delegate
@@ -656,6 +657,10 @@ namespace JustFrame.DeskTray
                         _pendingDueDate = null;
                         UpdatePendingDateButton();
                         RefreshTodoList();
+                        if (string.IsNullOrEmpty(dueDate) && _todoAnytimeScroller != null)
+                        {
+                            _todoAnytimeScroller.ScrollToTop();
+                        }
                     }
                     e.Handled = true;
                 }
@@ -690,13 +695,14 @@ namespace JustFrame.DeskTray
             splitGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(12) });
             splitGrid.RowDefinitions.Add(_todoAnytimeRow);
 
-            UIElement ddlCol = BuildTodoColumn("DDL", "暂无 DDL", out _todoDdlCountText, out _todoDdlPanel, out _todoDdlEmptyPill);
+            ScrollViewer ddlScroller;
+            UIElement ddlCol = BuildTodoColumn("DDL", "暂无 DDL", out _todoDdlCountText, out _todoDdlPanel, out _todoDdlEmptyPill, out ddlScroller);
             Grid.SetRow(ddlCol, 0);
             splitGrid.Children.Add(ddlCol);
 
             AddHorizontalSplitter(splitGrid, 1);
 
-            UIElement anytimeCol = BuildTodoColumn("RightNow", "暂无 RightNow", out _todoAnytimeCountText, out _todoAnytimePanel, out _todoAnytimeEmptyPill);
+            UIElement anytimeCol = BuildTodoColumn("RightNow", "暂无 RightNow", out _todoAnytimeCountText, out _todoAnytimePanel, out _todoAnytimeEmptyPill, out _todoAnytimeScroller);
             Grid.SetRow(anytimeCol, 2);
             splitGrid.Children.Add(anytimeCol);
 
@@ -707,7 +713,7 @@ namespace JustFrame.DeskTray
             return card;
         }
 
-        private UIElement BuildTodoColumn(string label, string emptyHint, out TextBlock countText, out StackPanel listPanel, out Border emptyPill)
+        private UIElement BuildTodoColumn(string label, string emptyHint, out TextBlock countText, out StackPanel listPanel, out Border emptyPill, out ScrollViewer scroller)
         {
             Grid col = new Grid();
             col.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -752,7 +758,7 @@ namespace JustFrame.DeskTray
             emptyPill.Child = hintTxt;
             body.Children.Add(emptyPill);
 
-            ScrollViewer scroller = new ScrollViewer();
+            scroller = new ScrollViewer();
             scroller.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
             scroller.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
             listPanel = new StackPanel();
@@ -1472,7 +1478,7 @@ namespace JustFrame.DeskTray
                 TodoItem.TryParseDueDate(b.DueDate, out db);
                 int dueCmp = da.CompareTo(db);
                 if (dueCmp != 0) return dueCmp;
-                return string.Compare(b.CreatedAt, a.CreatedAt, StringComparison.Ordinal);
+                return CompareCreatedAtDesc(a.CreatedAt, b.CreatedAt);
             });
 
             anytimeItems.Sort(delegate (TodoItem a, TodoItem b)
@@ -1481,7 +1487,7 @@ namespace JustFrame.DeskTray
                 if (doneCmp != 0) return doneCmp;
                 int pinCmp = b.Pinned.CompareTo(a.Pinned);
                 if (pinCmp != 0) return pinCmp;
-                return string.Compare(b.CreatedAt, a.CreatedAt, StringComparison.Ordinal);
+                return CompareCreatedAtDesc(a.CreatedAt, b.CreatedAt);
             });
 
             int ddlOpen = 0;
@@ -1503,6 +1509,18 @@ namespace JustFrame.DeskTray
             _todoCountText.Text = string.Format("{0}", ddlOpen + anytimeOpen);
             _todoDdlEmptyPill.Visibility = ddlItems.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             _todoAnytimeEmptyPill.Visibility = anytimeItems.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private static int CompareCreatedAtDesc(string a, string b)
+        {
+            DateTime ta, tb;
+            bool okA = DateTime.TryParse(a, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out ta);
+            bool okB = DateTime.TryParse(b, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out tb);
+            if (okA && okB)
+            {
+                return tb.ToUniversalTime().CompareTo(ta.ToUniversalTime());
+            }
+            return string.Compare(b, a, StringComparison.Ordinal);
         }
 
         private UIElement BuildTodoRow(TodoItem item)
