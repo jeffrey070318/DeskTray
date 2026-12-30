@@ -48,6 +48,7 @@ namespace DeskTray
         private RowDefinition _inboxRow;
 
         private Ellipse _modeDot;
+        private Border _modeRing;
         private TextBlock _alphaLabel;
         private Button _pinBtn;
         private Button _lockBtn;
@@ -69,6 +70,7 @@ namespace DeskTray
 
         private TextBlock _notesStatusText;
         private Border _notesHost;
+        private Border _notesHintPill;
         private TextBox _notesBox;
 
         private Border _inboxCard;
@@ -86,21 +88,25 @@ namespace DeskTray
         private static readonly System.Windows.Media.Brush BrushAccent = CreateBrush(255, 28, 112, 62);
         private static readonly System.Windows.Media.Brush BrushCardBg = System.Windows.Media.Brushes.Transparent;
         private static readonly System.Windows.Media.Brush BrushCardBorder = CreateBrush(96, 30, 64, 40);
-        private static readonly System.Windows.Media.Brush BrushDivider = CreateBrush(82, 30, 64, 40);
-        private static readonly System.Windows.Media.Brush BrushDropBorder = CreateBrush(215, 28, 112, 62);
+        private static readonly System.Windows.Media.Brush BrushDropBorder = CreateBrush(225, 28, 112, 62);
         private static readonly System.Windows.Media.Brush BrushInputBg = System.Windows.Media.Brushes.Transparent;
-        private static readonly System.Windows.Media.Brush BrushHoverBg = CreateBrush(30, 17, 42, 24);
-        private static readonly System.Windows.Media.Brush BrushOuterBorder = CreateBrush(105, 30, 64, 40);
-        private static readonly System.Windows.Media.Brush BrushDueSoon = CreateBrush(255, 184, 98, 18);
-        private static readonly System.Windows.Media.Brush BrushDueOverdue = CreateBrush(255, 186, 52, 52);
+        private static readonly System.Windows.Media.Brush BrushHoverBg = CreateBrush(28, 28, 112, 62);
+        private static readonly System.Windows.Media.Brush BrushDueSoon = CreateBrush(255, 178, 92, 14);
+        private static readonly System.Windows.Media.Brush BrushDueOverdue = CreateBrush(255, 182, 48, 48);
         private static readonly System.Windows.Media.Brush BrushDueNormal = CreateBrush(255, 30, 64, 40);
-        private static readonly System.Windows.Media.Brush BrushPopupBg = CreateBrush(216, 253, 249, 242);
-        private static readonly System.Windows.Media.Brush BrushChipBg = CreateBrush(182, 255, 253, 247);
-        private static readonly System.Windows.Media.Brush BrushChipHover = CreateBrush(216, 255, 253, 247);
-        private static readonly System.Windows.Media.Brush BrushPillBg = CreateBrush(168, 255, 253, 247);
-        private static readonly System.Windows.Media.Brush BrushNotesIdleBg = CreateBrush(48, 255, 253, 247);
-        private static readonly System.Windows.Media.Brush BrushNotesActiveBg = CreateBrush(186, 255, 253, 247);
-        private static readonly System.Windows.Media.Brush BrushChipBorder = CreateBrush(62, 30, 64, 40);
+        private static readonly System.Windows.Media.Brush BrushDueNormalBg = CreateBrush(28, 28, 112, 62);
+        private static readonly System.Windows.Media.Brush BrushDueSoonBg = CreateBrush(40, 184, 98, 18);
+        private static readonly System.Windows.Media.Brush BrushDueOverdueBg = CreateBrush(36, 186, 52, 52);
+        private static readonly System.Windows.Media.Brush BrushMicroPillBg = CreateBrush(30, 28, 112, 62);
+        private static readonly System.Windows.Media.Brush BrushDateSelectedBg = CreateBrush(48, 28, 112, 62);
+        private static readonly System.Windows.Media.Brush BrushGlassPill = CreateLiquidGlassBrush(208, 158, 182);
+        private static readonly System.Windows.Media.Brush BrushGlassChip = CreateLiquidGlassBrush(216, 174, 196);
+        private static readonly System.Windows.Media.Brush BrushGlassChipHover = CreateLiquidGlassBrush(238, 206, 224);
+        private static readonly System.Windows.Media.Brush BrushGlassPopup = CreateLiquidGlassBrush(240, 218, 232);
+        private static readonly System.Windows.Media.Brush BrushGlassRim = CreateGlassRimBrush(235, 110, 92);
+        private static readonly System.Windows.Media.Brush BrushOuterRim = CreateGlassRimBrush(195, 85, 115);
+        private static readonly System.Windows.Media.Brush BrushTopSheen = CreateTopSheenBrush();
+        private static readonly System.Windows.Media.Brush BrushDividerLine = CreateDividerBrush();
         private static readonly System.Windows.Media.Brush BrushTransparent = System.Windows.Media.Brushes.Transparent;
 
         public MainWindow(DataStore store)
@@ -110,6 +116,7 @@ namespace DeskTray
             _todos = _store.LoadTodos();
 
             InitWindowProperties();
+            InstallSlimScrollBarStyle();
             InitTimers();
             BuildUi();
             BuildDatePopup();
@@ -208,15 +215,15 @@ namespace DeskTray
         private void BuildUi()
         {
             _rootBorder = new Border();
-            _rootBorder.BorderThickness = new Thickness(1);
-            _rootBorder.BorderBrush = BrushOuterBorder;
-            _rootBorder.CornerRadius = new CornerRadius(12);
+            _rootBorder.BorderThickness = new Thickness(1.2);
+            _rootBorder.BorderBrush = BrushOuterRim;
+            _rootBorder.CornerRadius = new CornerRadius(16);
             _rootBorder.Margin = new Thickness(0);
-            _rootBorder.Background = CreateBrush((byte)_config.TintAlpha, (byte)_config.BaseR, (byte)_config.BaseG, (byte)_config.BaseB);
-            _rootBorder.Padding = new Thickness(12, 8, 12, 12);
+            _rootBorder.Background = CreateOuterGlassBrush(_config.TintAlpha, _config.BaseR, _config.BaseG, _config.BaseB);
+            _rootBorder.Padding = new Thickness(14, 10, 14, 14);
 
             Grid outerGrid = new Grid();
-            outerGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(34) });
+            outerGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(38) });
             outerGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
             UIElement topBar = BuildTopBar();
@@ -229,9 +236,9 @@ namespace DeskTray
             _inboxRow = new RowDefinition { Height = new GridLength(_config.InboxRowRatio, GridUnitType.Star), MinHeight = 104 };
 
             _contentGrid.RowDefinitions.Add(_todoRow);
-            _contentGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(9) });
+            _contentGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(12) });
             _contentGrid.RowDefinitions.Add(_notesRow);
-            _contentGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(9) });
+            _contentGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(12) });
             _contentGrid.RowDefinitions.Add(_inboxRow);
 
             UIElement todoCard = BuildTodoCard();
@@ -281,11 +288,21 @@ namespace DeskTray
             left.Orientation = Orientation.Horizontal;
             left.VerticalAlignment = VerticalAlignment.Center;
 
+            _modeRing = new Border();
+            _modeRing.Width = 13;
+            _modeRing.Height = 13;
+            _modeRing.CornerRadius = new CornerRadius(6.5);
+            _modeRing.Margin = new Thickness(0, 0, 7, 0);
+            _modeRing.Background = CreateBrush(44, 28, 112, 62);
+            _modeRing.VerticalAlignment = VerticalAlignment.Center;
+
             _modeDot = new Ellipse();
             _modeDot.Width = 7;
             _modeDot.Height = 7;
-            _modeDot.Margin = new Thickness(2, 0, 7, 0);
-            left.Children.Add(_modeDot);
+            _modeDot.HorizontalAlignment = HorizontalAlignment.Center;
+            _modeDot.VerticalAlignment = VerticalAlignment.Center;
+            _modeRing.Child = _modeDot;
+            left.Children.Add(_modeRing);
 
             TextBlock title = new TextBlock();
             title.Text = "DeskTray";
@@ -294,16 +311,22 @@ namespace DeskTray
             title.Foreground = BrushTextPrimary;
             left.Children.Add(title);
 
+            Border hintBadge = new Border();
+            hintBadge.Background = BrushMicroPillBg;
+            hintBadge.CornerRadius = new CornerRadius(6);
+            hintBadge.Padding = new Thickness(5, 1, 5, 1);
+            hintBadge.Margin = new Thickness(7, 0, 0, 0);
+            hintBadge.VerticalAlignment = VerticalAlignment.Center;
+
             TextBlock hint = new TextBlock();
             hint.Text = "Alt+Q";
-            hint.FontSize = 11;
+            hint.FontSize = 10.5;
             hint.FontWeight = FontWeights.Normal;
-            hint.Foreground = BrushTextMuted;
-            hint.VerticalAlignment = VerticalAlignment.Center;
-            hint.Margin = new Thickness(8, 1, 0, 0);
-            left.Children.Add(hint);
+            hint.Foreground = BrushTextSecondary;
+            hintBadge.Child = hint;
+            left.Children.Add(hintBadge);
 
-            Border leftPill = CreatePill(new Thickness(7, 2, 7, 2));
+            Border leftPill = CreateLiquidGlassBox(new CornerRadius(12), new Thickness(10, 4, 10, 4), BrushGlassPill, false);
             leftPill.HorizontalAlignment = HorizontalAlignment.Left;
             leftPill.VerticalAlignment = VerticalAlignment.Center;
             leftPill.Child = left;
@@ -323,7 +346,7 @@ namespace DeskTray
             _alphaLabel.FontWeight = FontWeights.Normal;
             _alphaLabel.Foreground = BrushTextSecondary;
             _alphaLabel.VerticalAlignment = VerticalAlignment.Center;
-            _alphaLabel.Width = 28;
+            _alphaLabel.Width = 30;
             _alphaLabel.TextAlignment = TextAlignment.Center;
             right.Children.Add(_alphaLabel);
 
@@ -331,8 +354,15 @@ namespace DeskTray
             plusBtn.Click += delegate { AdjustAlpha(8); };
             right.Children.Add(plusBtn);
 
+            Border sep = new Border();
+            sep.Width = 1;
+            sep.Height = 12;
+            sep.Background = CreateBrush(64, 38, 74, 48);
+            sep.Margin = new Thickness(4, 0, 4, 0);
+            sep.VerticalAlignment = VerticalAlignment.Center;
+            right.Children.Add(sep);
+
             _pinBtn = CreateIconButton("置", "切换置顶呼出 / 贴回壁纸 (Alt+Q)");
-            _pinBtn.Margin = new Thickness(4, 0, 0, 0);
             _pinBtn.Click += delegate { ToggleMode(); };
             right.Children.Add(_pinBtn);
 
@@ -349,7 +379,7 @@ namespace DeskTray
             hideBtn.Click += delegate { Hide(); };
             right.Children.Add(hideBtn);
 
-            Border rightPill = CreatePill(new Thickness(6, 1, 4, 1));
+            Border rightPill = CreateLiquidGlassBox(new CornerRadius(12), new Thickness(6, 2, 5, 2), BrushGlassPill, false);
             rightPill.VerticalAlignment = VerticalAlignment.Center;
             rightPill.Child = right;
             Grid.SetColumn(rightPill, 1);
@@ -361,19 +391,31 @@ namespace DeskTray
         private UIElement BuildSplitter()
         {
             Grid wrap = new Grid();
-            wrap.Height = 9;
+            wrap.Height = 12;
             wrap.Background = BrushTransparent;
 
             Border line = new Border();
             line.Height = 1;
-            line.Background = BrushDivider;
+            line.Background = BrushDividerLine;
             line.VerticalAlignment = VerticalAlignment.Center;
-            line.Margin = new Thickness(2, 0, 2, 0);
+            line.Margin = new Thickness(4, 0, 4, 0);
             line.IsHitTestVisible = false;
             wrap.Children.Add(line);
 
+            Border grip = new Border();
+            grip.Width = 30;
+            grip.Height = 3;
+            grip.CornerRadius = new CornerRadius(1.5);
+            grip.Background = CreateBrush(145, 255, 255, 255);
+            grip.BorderBrush = CreateBrush(72, 38, 74, 48);
+            grip.BorderThickness = new Thickness(0.5);
+            grip.HorizontalAlignment = HorizontalAlignment.Center;
+            grip.VerticalAlignment = VerticalAlignment.Center;
+            grip.IsHitTestVisible = false;
+            wrap.Children.Add(grip);
+
             GridSplitter splitter = new GridSplitter();
-            splitter.Height = 9;
+            splitter.Height = 12;
             splitter.HorizontalAlignment = HorizontalAlignment.Stretch;
             splitter.VerticalAlignment = VerticalAlignment.Center;
             splitter.Background = BrushTransparent;
@@ -406,14 +448,14 @@ namespace DeskTray
             titleRow.Children.Add(title);
 
             _todoCountText = new TextBlock();
-            _todoCountText.FontSize = 11.5;
+            _todoCountText.FontSize = 11;
             _todoCountText.FontWeight = FontWeights.Normal;
-            _todoCountText.Foreground = BrushTextMuted;
-            _todoCountText.VerticalAlignment = VerticalAlignment.Center;
-            _todoCountText.Margin = new Thickness(6, 0, 0, 0);
-            titleRow.Children.Add(_todoCountText);
+            _todoCountText.Foreground = BrushTextSecondary;
+            Border todoCountPill = CreateMicroPill(new Thickness(6, 1, 6, 1), new Thickness(6, 0, 0, 0));
+            todoCountPill.Child = _todoCountText;
+            titleRow.Children.Add(todoCountPill);
 
-            Border todoTitlePill = CreatePill(new Thickness(6, 2, 6, 2));
+            Border todoTitlePill = CreateLiquidGlassBox(new CornerRadius(11), new Thickness(9, 3, 7, 3), BrushGlassPill, false);
             todoTitlePill.HorizontalAlignment = HorizontalAlignment.Left;
             todoTitlePill.Child = titleRow;
             Grid.SetColumn(todoTitlePill, 0);
@@ -426,7 +468,7 @@ namespace DeskTray
                 _store.SaveTodos(_todos);
                 RefreshTodoList();
             };
-            Border clearPill = CreatePill(new Thickness(2, 1, 2, 1));
+            Border clearPill = CreateLiquidGlassBox(new CornerRadius(11), new Thickness(4, 2, 4, 2), BrushGlassPill, false);
             clearPill.Child = clearBtn;
             Grid.SetColumn(clearPill, 1);
             header.Children.Add(clearPill);
@@ -434,13 +476,8 @@ namespace DeskTray
             Grid.SetRow(header, 0);
             grid.Children.Add(header);
 
-            Border inputWrap = new Border();
-            inputWrap.Background = BrushChipBg;
-            inputWrap.BorderBrush = BrushChipBorder;
-            inputWrap.BorderThickness = new Thickness(1);
-            inputWrap.CornerRadius = new CornerRadius(6);
-            inputWrap.Padding = new Thickness(8, 4, 6, 4);
-            inputWrap.Margin = new Thickness(0, 0, 0, 6);
+            Border inputWrap = CreateLiquidGlassBox(new CornerRadius(10), new Thickness(10, 6, 8, 6), BrushGlassChip, true);
+            inputWrap.Margin = new Thickness(0, 0, 0, 7);
 
             Grid inputGrid = new Grid();
             inputGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -508,7 +545,10 @@ namespace DeskTray
 
             _newTodoDateBtn = CreateTextLinkButton("日期", "设置截止日期（也支持末尾输入 @3d 或 @1/15）");
             _newTodoDateBtn.FontSize = 11.5;
+            _newTodoDateBtn.Background = BrushMicroPillBg;
+            _newTodoDateBtn.Padding = new Thickness(7, 2, 7, 2);
             _newTodoDateBtn.Margin = new Thickness(6, 0, 0, 0);
+            _newTodoDateBtn.Template = CreateFlatButtonTemplate(new CornerRadius(7));
             _newTodoDateBtn.Click += delegate
             {
                 OpenDatePopup(null, _newTodoDateBtn);
@@ -516,7 +556,7 @@ namespace DeskTray
             Grid.SetColumn(_newTodoDateBtn, 1);
             inputGrid.Children.Add(_newTodoDateBtn);
 
-            inputWrap.Child = inputGrid;
+            SetGlassChild(inputWrap, inputGrid);
             Grid.SetRow(inputWrap, 1);
             grid.Children.Add(inputWrap);
 
@@ -551,14 +591,14 @@ namespace DeskTray
 
             _notesStatusText = new TextBlock();
             _notesStatusText.Text = "已保存";
-            _notesStatusText.FontSize = 11.5;
+            _notesStatusText.FontSize = 11;
             _notesStatusText.FontWeight = FontWeights.Normal;
-            _notesStatusText.Foreground = BrushTextMuted;
-            _notesStatusText.VerticalAlignment = VerticalAlignment.Center;
-            _notesStatusText.Margin = new Thickness(8, 1, 0, 0);
-            titleRow.Children.Add(_notesStatusText);
+            _notesStatusText.Foreground = BrushTextSecondary;
+            Border notesStatusPill = CreateMicroPill(new Thickness(6, 1, 6, 1), new Thickness(6, 0, 0, 0));
+            notesStatusPill.Child = _notesStatusText;
+            titleRow.Children.Add(notesStatusPill);
 
-            Border notesTitlePill = CreatePill(new Thickness(6, 2, 6, 2));
+            Border notesTitlePill = CreateLiquidGlassBox(new CornerRadius(11), new Thickness(9, 3, 7, 3), BrushGlassPill, false);
             notesTitlePill.HorizontalAlignment = HorizontalAlignment.Left;
             notesTitlePill.Child = titleRow;
             Grid.SetColumn(notesTitlePill, 0);
@@ -570,7 +610,7 @@ namespace DeskTray
                 FlushNotes();
                 OpenPath(_store.NotesPath);
             };
-            Border openMdPill = CreatePill(new Thickness(2, 1, 2, 1));
+            Border openMdPill = CreateLiquidGlassBox(new CornerRadius(11), new Thickness(4, 2, 4, 2), BrushGlassPill, false);
             openMdPill.Child = openMdBtn;
             Grid.SetColumn(openMdPill, 1);
             header.Children.Add(openMdPill);
@@ -578,11 +618,12 @@ namespace DeskTray
             Grid.SetRow(header, 0);
             grid.Children.Add(header);
 
+            Grid notesLayer = new Grid();
             _notesHost = new Border();
-            _notesHost.CornerRadius = new CornerRadius(6);
-            _notesHost.Padding = new Thickness(6, 4, 6, 4);
+            _notesHost.CornerRadius = new CornerRadius(10);
+            _notesHost.Padding = new Thickness(10, 8, 10, 8);
             _notesHost.BorderThickness = new Thickness(1);
-            _notesHost.Background = BrushNotesIdleBg;
+            _notesHost.Background = BrushTransparent;
             _notesHost.BorderBrush = BrushTransparent;
 
             _notesBox = new TextBox();
@@ -611,8 +652,24 @@ namespace DeskTray
             };
 
             _notesHost.Child = _notesBox;
-            Grid.SetRow(_notesHost, 1);
-            grid.Children.Add(_notesHost);
+            notesLayer.Children.Add(_notesHost);
+
+            TextBlock notesHintText = new TextBlock();
+            notesHintText.Text = "点击记录思路或临时草稿...";
+            notesHintText.FontSize = 12;
+            notesHintText.Foreground = BrushTextSecondary;
+
+            _notesHintPill = CreateLiquidGlassBox(new CornerRadius(10), new Thickness(12, 6, 12, 6), BrushGlassPill, false);
+            _notesHintPill.HorizontalAlignment = HorizontalAlignment.Left;
+            _notesHintPill.VerticalAlignment = VerticalAlignment.Top;
+            _notesHintPill.Margin = new Thickness(2, 2, 0, 0);
+            _notesHintPill.Cursor = Cursors.IBeam;
+            _notesHintPill.Child = notesHintText;
+            _notesHintPill.MouseLeftButtonUp += delegate { _notesBox.Focus(); };
+            notesLayer.Children.Add(_notesHintPill);
+
+            Grid.SetRow(notesLayer, 1);
+            grid.Children.Add(notesLayer);
 
             card.Child = grid;
             return card;
@@ -647,14 +704,14 @@ namespace DeskTray
             titleRow.Children.Add(CreateSectionTitle("待处理文件"));
 
             _inboxCountText = new TextBlock();
-            _inboxCountText.FontSize = 11.5;
+            _inboxCountText.FontSize = 11;
             _inboxCountText.FontWeight = FontWeights.Normal;
-            _inboxCountText.Foreground = BrushTextMuted;
-            _inboxCountText.VerticalAlignment = VerticalAlignment.Center;
-            _inboxCountText.Margin = new Thickness(6, 0, 0, 0);
-            titleRow.Children.Add(_inboxCountText);
+            _inboxCountText.Foreground = BrushTextSecondary;
+            Border inboxCountPill = CreateMicroPill(new Thickness(6, 1, 6, 1), new Thickness(6, 0, 0, 0));
+            inboxCountPill.Child = _inboxCountText;
+            titleRow.Children.Add(inboxCountPill);
 
-            Border inboxTitlePill = CreatePill(new Thickness(6, 2, 6, 2));
+            Border inboxTitlePill = CreateLiquidGlassBox(new CornerRadius(11), new Thickness(9, 3, 7, 3), BrushGlassPill, false);
             inboxTitlePill.HorizontalAlignment = HorizontalAlignment.Left;
             inboxTitlePill.Child = titleRow;
             Grid.SetColumn(inboxTitlePill, 0);
@@ -665,17 +722,15 @@ namespace DeskTray
             actions.VerticalAlignment = VerticalAlignment.Center;
 
             _dropModeBadge = new Border();
-            _dropModeBadge.CornerRadius = new CornerRadius(4);
-            _dropModeBadge.BorderThickness = new Thickness(1);
-            _dropModeBadge.BorderBrush = BrushChipBorder;
-            _dropModeBadge.Background = BrushTransparent;
-            _dropModeBadge.Padding = new Thickness(6, 1, 6, 1);
-            _dropModeBadge.Margin = new Thickness(0, 0, 4, 0);
+            _dropModeBadge.CornerRadius = new CornerRadius(7);
+            _dropModeBadge.Background = BrushMicroPillBg;
+            _dropModeBadge.Padding = new Thickness(7, 1.5, 7, 1.5);
+            _dropModeBadge.Margin = new Thickness(0, 0, 3, 0);
             _dropModeBadge.Cursor = Cursors.Hand;
             _dropModeBadge.ToolTip = "点击切换拖入默认方式（按住 Ctrl 可临时反转）";
 
             _dropModeText = new TextBlock();
-            _dropModeText.FontSize = 11.5;
+            _dropModeText.FontSize = 11;
             _dropModeText.FontWeight = FontWeights.Normal;
             _dropModeText.Foreground = BrushTextSecondary;
             _dropModeBadge.Child = _dropModeText;
@@ -691,7 +746,7 @@ namespace DeskTray
             openDirBtn.Click += delegate { OpenPath(_store.InboxDir); };
             actions.Children.Add(openDirBtn);
 
-            Border actionsPill = CreatePill(new Thickness(3, 1, 2, 1));
+            Border actionsPill = CreateLiquidGlassBox(new CornerRadius(11), new Thickness(4, 2, 4, 2), BrushGlassPill, false);
             actionsPill.Child = actions;
             Grid.SetColumn(actionsPill, 1);
             header.Children.Add(actionsPill);
@@ -707,10 +762,10 @@ namespace DeskTray
             _inboxEmptyText.TextWrapping = TextWrapping.Wrap;
             _inboxEmptyText.TextAlignment = TextAlignment.Center;
 
-            _inboxEmptyPill = CreatePill(new Thickness(12, 8, 12, 8));
+            _inboxEmptyPill = CreateLiquidGlassBox(new CornerRadius(12), new Thickness(16, 10, 16, 10), BrushGlassPill, true);
             _inboxEmptyPill.HorizontalAlignment = HorizontalAlignment.Center;
             _inboxEmptyPill.VerticalAlignment = VerticalAlignment.Center;
-            _inboxEmptyPill.Child = _inboxEmptyText;
+            SetGlassChild(_inboxEmptyPill, _inboxEmptyText);
             body.Children.Add(_inboxEmptyPill);
 
             ScrollViewer scroller = new ScrollViewer();
@@ -861,13 +916,8 @@ namespace DeskTray
             _datePopup.Placement = PlacementMode.Bottom;
             _datePopup.VerticalOffset = 4;
 
-            _datePopupFrame = new Border();
-            _datePopupFrame.Background = BrushPopupBg;
-            _datePopupFrame.BorderBrush = BrushOuterBorder;
-            _datePopupFrame.BorderThickness = new Thickness(1);
-            _datePopupFrame.CornerRadius = new CornerRadius(10);
-            _datePopupFrame.Padding = new Thickness(10, 8, 10, 10);
-            _datePopupFrame.Width = 236;
+            _datePopupFrame = CreateLiquidGlassBox(new CornerRadius(14), new Thickness(12, 10, 12, 12), BrushGlassPopup, true);
+            _datePopupFrame.Width = 248;
             _datePopupFrame.UseLayoutRounding = true;
             _datePopupFrame.SnapsToDevicePixels = true;
 
@@ -892,8 +942,8 @@ namespace DeskTray
 
             Border divider = new Border();
             divider.Height = 1;
-            divider.Background = BrushDivider;
-            divider.Margin = new Thickness(0, 5, 0, 6);
+            divider.Background = BrushDividerLine;
+            divider.Margin = new Thickness(0, 6, 0, 7);
             stack.Children.Add(divider);
 
             Grid navRow = new Grid();
@@ -953,7 +1003,7 @@ namespace DeskTray
             _calDaysGrid.Rows = 6;
             stack.Children.Add(_calDaysGrid);
 
-            _datePopupFrame.Child = stack;
+            SetGlassChild(_datePopupFrame, stack);
             _datePopup.Child = _datePopupFrame;
         }
 
@@ -975,8 +1025,8 @@ namespace DeskTray
                 bool isSelected = _calSelectedDate.HasValue && day == _calSelectedDate.Value.Date;
 
                 Border cell = new Border();
-                cell.Height = 26;
-                cell.CornerRadius = new CornerRadius(5);
+                cell.Height = 27;
+                cell.CornerRadius = new CornerRadius(7);
                 cell.Margin = new Thickness(1);
                 cell.Cursor = Cursors.Hand;
 
@@ -1065,8 +1115,7 @@ namespace DeskTray
         {
             if (_datePopupFrame != null)
             {
-                byte a = (byte)Math.Max(205, Math.Min(240, _config.TintAlpha + 180));
-                _datePopupFrame.Background = CreateBrush(a, (byte)_config.BaseR, (byte)_config.BaseG, (byte)_config.BaseB);
+                _datePopupFrame.Background = BrushGlassPopup;
             }
         }
 
@@ -1092,10 +1141,12 @@ namespace DeskTray
             {
                 _newTodoDateBtn.Content = dt.ToString("MM/dd");
                 _newTodoDateBtn.Foreground = BrushAccent;
+                _newTodoDateBtn.Background = BrushDateSelectedBg;
                 return;
             }
             _newTodoDateBtn.Content = "日期";
-            _newTodoDateBtn.Foreground = BrushTextMuted;
+            _newTodoDateBtn.Foreground = BrushTextSecondary;
+            _newTodoDateBtn.Background = BrushMicroPillBg;
         }
 
         private void RefreshTodoList()
@@ -1134,15 +1185,10 @@ namespace DeskTray
 
         private UIElement BuildTodoRow(TodoItem item)
         {
-            Border row = new Border();
-            row.CornerRadius = new CornerRadius(6);
-            row.Padding = new Thickness(8, 5, 8, 5);
-            row.Margin = new Thickness(0, 2, 0, 2);
-            row.Background = BrushChipBg;
-            row.BorderBrush = BrushChipBorder;
-            row.BorderThickness = new Thickness(1);
-            row.MouseEnter += delegate { row.Background = BrushChipHover; };
-            row.MouseLeave += delegate { row.Background = BrushChipBg; };
+            Border row = CreateLiquidGlassBox(new CornerRadius(10), new Thickness(10, 6, 10, 6), BrushGlassChip, true);
+            row.Margin = new Thickness(0, 3, 0, 3);
+            row.MouseEnter += delegate { row.Background = BrushGlassChipHover; };
+            row.MouseLeave += delegate { row.Background = BrushGlassChip; };
 
             Grid grid = new Grid();
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -1150,9 +1196,9 @@ namespace DeskTray
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
             Border checkBox = new Border();
-            checkBox.Width = 14;
-            checkBox.Height = 14;
-            checkBox.CornerRadius = new CornerRadius(3);
+            checkBox.Width = 15;
+            checkBox.Height = 15;
+            checkBox.CornerRadius = new CornerRadius(4.5);
             checkBox.BorderThickness = new Thickness(1);
             checkBox.BorderBrush = item.Done ? BrushAccent : CreateBrush(180, 47, 82, 55);
             checkBox.Background = item.Done ? CreateBrush(225, 46, 125, 79) : BrushTransparent;
@@ -1266,37 +1312,42 @@ namespace DeskTray
                 int diff = (dueDt.Date - DateTime.Today).Days;
                 string badgeText;
                 System.Windows.Media.Brush badgeBrush;
+                System.Windows.Media.Brush badgeBg;
                 FontWeight badgeWeight = FontWeights.Normal;
 
                 if (diff > 1)
                 {
                     badgeText = string.Format("剩 {0} 天", diff);
                     badgeBrush = item.Done ? BrushTextMuted : BrushDueNormal;
+                    badgeBg = BrushDueNormalBg;
                 }
                 else if (diff == 1)
                 {
                     badgeText = "剩 1 天";
                     badgeBrush = item.Done ? BrushTextMuted : BrushDueSoon;
+                    badgeBg = item.Done ? BrushDueNormalBg : BrushDueSoonBg;
                     badgeWeight = FontWeights.Bold;
                 }
                 else if (diff == 0)
                 {
                     badgeText = "今天截止";
                     badgeBrush = item.Done ? BrushTextMuted : BrushDueSoon;
+                    badgeBg = item.Done ? BrushDueNormalBg : BrushDueSoonBg;
                     badgeWeight = FontWeights.Bold;
                 }
                 else
                 {
                     badgeText = string.Format("超期 {0} 天", -diff);
                     badgeBrush = item.Done ? BrushTextMuted : BrushDueOverdue;
+                    badgeBg = item.Done ? BrushDueNormalBg : BrushDueOverdueBg;
                     badgeWeight = FontWeights.Bold;
                 }
 
                 Border dueBadge = new Border();
-                dueBadge.CornerRadius = new CornerRadius(3);
-                dueBadge.Padding = new Thickness(4, 0, 4, 0);
+                dueBadge.CornerRadius = new CornerRadius(6);
+                dueBadge.Padding = new Thickness(6, 1.5, 6, 1.5);
                 dueBadge.Margin = new Thickness(6, 0, 0, 0);
-                dueBadge.Background = BrushTransparent;
+                dueBadge.Background = badgeBg;
                 dueBadge.Cursor = Cursors.Hand;
                 dueBadge.ToolTip = string.Format("截止: {0}（点击修改）", item.DueDate);
 
@@ -1368,7 +1419,7 @@ namespace DeskTray
             menu.Items.Add(delMi);
 
             row.ContextMenu = menu;
-            row.Child = grid;
+            SetGlassChild(row, grid);
             return row;
         }
 
@@ -1387,17 +1438,12 @@ namespace DeskTray
 
         private UIElement BuildInboxRow(InboxEntry entry)
         {
-            Border row = new Border();
-            row.CornerRadius = new CornerRadius(6);
-            row.Padding = new Thickness(7, 5, 8, 5);
-            row.Margin = new Thickness(0, 2, 0, 2);
-            row.Background = BrushChipBg;
-            row.BorderBrush = BrushChipBorder;
-            row.BorderThickness = new Thickness(1);
+            Border row = CreateLiquidGlassBox(new CornerRadius(10), new Thickness(9, 6, 9, 6), BrushGlassChip, true);
+            row.Margin = new Thickness(0, 3, 0, 3);
             row.Cursor = Cursors.Hand;
             row.ToolTip = entry.FullPath;
-            row.MouseEnter += delegate { row.Background = BrushChipHover; };
-            row.MouseLeave += delegate { row.Background = BrushChipBg; };
+            row.MouseEnter += delegate { row.Background = BrushGlassChipHover; };
+            row.MouseLeave += delegate { row.Background = BrushGlassChip; };
             row.MouseLeftButtonDown += delegate (object s, MouseButtonEventArgs e)
             {
                 if (e.ClickCount == 2)
@@ -1432,13 +1478,13 @@ namespace DeskTray
 
             TextBlock sizeTxt = new TextBlock();
             sizeTxt.Text = entry.SizeText;
-            sizeTxt.FontSize = 11.5;
+            sizeTxt.FontSize = 10.5;
             sizeTxt.FontWeight = FontWeights.Normal;
-            sizeTxt.Foreground = BrushTextMuted;
-            sizeTxt.Margin = new Thickness(8, 0, 0, 0);
-            sizeTxt.VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetColumn(sizeTxt, 2);
-            grid.Children.Add(sizeTxt);
+            sizeTxt.Foreground = BrushTextSecondary;
+            Border sizePill = CreateMicroPill(new Thickness(6, 1, 6, 1), new Thickness(8, 0, 0, 0));
+            sizePill.Child = sizeTxt;
+            Grid.SetColumn(sizePill, 2);
+            grid.Children.Add(sizePill);
 
             ContextMenu menu = new ContextMenu();
             MenuItem openMi = new MenuItem();
@@ -1480,7 +1526,7 @@ namespace DeskTray
             menu.Items.Add(delMi);
 
             row.ContextMenu = menu;
-            row.Child = grid;
+            SetGlassChild(row, grid);
             return row;
         }
 
@@ -1702,7 +1748,11 @@ namespace DeskTray
 
         private void UpdateModeVisuals()
         {
-            _modeDot.Fill = _isTopmost ? BrushAccent : CreateBrush(190, 47, 82, 55);
+            _modeDot.Fill = _isTopmost ? BrushAccent : CreateBrush(215, 42, 92, 58);
+            if (_modeRing != null)
+            {
+                _modeRing.Background = _isTopmost ? CreateBrush(64, 28, 112, 62) : CreateBrush(36, 42, 92, 58);
+            }
             _pinBtn.Foreground = _isTopmost ? BrushAccent : BrushTextSecondary;
             _lockBtn.Foreground = _config.IsLocked ? BrushAccent : BrushTextSecondary;
         }
@@ -1730,7 +1780,7 @@ namespace DeskTray
         {
             if (_rootBorder != null)
             {
-                _rootBorder.Background = CreateBrush((byte)_config.TintAlpha, (byte)_config.BaseR, (byte)_config.BaseG, (byte)_config.BaseB);
+                _rootBorder.Background = CreateOuterGlassBrush(_config.TintAlpha, _config.BaseR, _config.BaseG, _config.BaseB);
             }
             UpdatePopupBackdrop();
         }
@@ -1742,8 +1792,12 @@ namespace DeskTray
                 return;
             }
             bool active = _notesBox.IsKeyboardFocused || !string.IsNullOrEmpty(_notesBox.Text);
-            _notesHost.Background = active ? BrushNotesActiveBg : BrushNotesIdleBg;
-            _notesHost.BorderBrush = active ? BrushChipBorder : BrushTransparent;
+            _notesHost.Background = active ? BrushGlassChip : BrushTransparent;
+            _notesHost.BorderBrush = active ? BrushGlassRim : BrushTransparent;
+            if (_notesHintPill != null)
+            {
+                _notesHintPill.Visibility = active ? Visibility.Collapsed : Visibility.Visible;
+            }
         }
 
         private void FlushNotes()
@@ -1839,14 +1893,159 @@ namespace DeskTray
             }
         }
 
-        private static Border CreatePill(Thickness padding)
+        private static Border CreateLiquidGlassBox(CornerRadius radius, Thickness padding, System.Windows.Media.Brush bg, bool withSheen)
+        {
+            Border box = new Border();
+            box.Background = bg;
+            box.BorderBrush = BrushGlassRim;
+            box.BorderThickness = new Thickness(1);
+            box.CornerRadius = radius;
+            box.Padding = padding;
+            box.Tag = withSheen;
+            return box;
+        }
+
+        private static void SetGlassChild(Border box, UIElement content)
+        {
+            bool withSheen = (box.Tag is bool) && (bool)box.Tag;
+            if (!withSheen)
+            {
+                box.Child = content;
+                return;
+            }
+
+            Grid host = new Grid();
+            Border sheen = new Border();
+            sheen.Height = 1;
+            sheen.Background = BrushTopSheen;
+            sheen.VerticalAlignment = VerticalAlignment.Top;
+            sheen.Margin = new Thickness(-Math.Max(0, box.Padding.Left - 8), -Math.Max(0, box.Padding.Top - 1), -Math.Max(0, box.Padding.Right - 8), 0);
+            sheen.IsHitTestVisible = false;
+            host.Children.Add(sheen);
+            host.Children.Add(content);
+            box.Child = host;
+        }
+
+        private static Border CreateMicroPill(Thickness padding, Thickness margin)
         {
             Border pill = new Border();
-            pill.Background = BrushPillBg;
-            pill.CornerRadius = new CornerRadius(5);
+            pill.Background = BrushMicroPillBg;
+            pill.CornerRadius = new CornerRadius(7);
             pill.Padding = padding;
+            pill.Margin = margin;
             pill.VerticalAlignment = VerticalAlignment.Center;
             return pill;
+        }
+
+        private void InstallSlimScrollBarStyle()
+        {
+            const string xaml =
+                "<Style xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' " +
+                "xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='ScrollBar'>" +
+                "<Setter Property='Width' Value='5'/>" +
+                "<Setter Property='MinWidth' Value='5'/>" +
+                "<Setter Property='Background' Value='Transparent'/>" +
+                "<Setter Property='Margin' Value='3,2,0,2'/>" +
+                "<Setter Property='Template'>" +
+                "<Setter.Value>" +
+                "<ControlTemplate TargetType='ScrollBar'>" +
+                "<Grid Background='Transparent'>" +
+                "<Track x:Name='PART_Track' IsDirectionReversed='true'>" +
+                "<Track.Thumb>" +
+                "<Thumb>" +
+                "<Thumb.Template>" +
+                "<ControlTemplate TargetType='Thumb'>" +
+                "<Border x:Name='tb' Background='#551C4A2B' CornerRadius='2.5'/>" +
+                "<ControlTemplate.Triggers>" +
+                "<Trigger Property='IsMouseOver' Value='True'>" +
+                "<Setter TargetName='tb' Property='Background' Value='#951C4A2B'/>" +
+                "</Trigger>" +
+                "</ControlTemplate.Triggers>" +
+                "</ControlTemplate>" +
+                "</Thumb.Template>" +
+                "</Thumb>" +
+                "</Track.Thumb>" +
+                "</Track>" +
+                "</Grid>" +
+                "</ControlTemplate>" +
+                "</Setter.Value>" +
+                "</Setter>" +
+                "</Style>";
+
+            Style sbStyle = System.Windows.Markup.XamlReader.Parse(xaml) as Style;
+            if (sbStyle != null)
+            {
+                Resources.Add(typeof(ScrollBar), sbStyle);
+            }
+        }
+
+        private static System.Windows.Media.LinearGradientBrush CreateLiquidGlassBrush(byte topA, byte midA, byte botA)
+        {
+            System.Windows.Media.LinearGradientBrush brush = new System.Windows.Media.LinearGradientBrush();
+            brush.StartPoint = new System.Windows.Point(0, 0);
+            brush.EndPoint = new System.Windows.Point(0.15, 1);
+            brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(topA, 255, 255, 252), 0.0));
+            brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(midA, 252, 249, 242), 0.42));
+            brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(botA, 245, 242, 232), 1.0));
+            brush.Freeze();
+            return brush;
+        }
+
+        private static System.Windows.Media.LinearGradientBrush CreateGlassRimBrush(byte whiteA, byte midWhiteA, byte mossA)
+        {
+            System.Windows.Media.LinearGradientBrush brush = new System.Windows.Media.LinearGradientBrush();
+            brush.StartPoint = new System.Windows.Point(0, 0);
+            brush.EndPoint = new System.Windows.Point(1, 1);
+            brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(whiteA, 255, 255, 255), 0.0));
+            brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(midWhiteA, 255, 255, 255), 0.48));
+            brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(mossA, 40, 82, 52), 1.0));
+            brush.Freeze();
+            return brush;
+        }
+
+        private static System.Windows.Media.LinearGradientBrush CreateTopSheenBrush()
+        {
+            System.Windows.Media.LinearGradientBrush brush = new System.Windows.Media.LinearGradientBrush();
+            brush.StartPoint = new System.Windows.Point(0, 0);
+            brush.EndPoint = new System.Windows.Point(1, 0);
+            brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(0, 255, 255, 255), 0.0));
+            brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(185, 255, 255, 255), 0.5));
+            brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(0, 255, 255, 255), 1.0));
+            brush.Freeze();
+            return brush;
+        }
+
+        private static System.Windows.Media.LinearGradientBrush CreateDividerBrush()
+        {
+            System.Windows.Media.LinearGradientBrush brush = new System.Windows.Media.LinearGradientBrush();
+            brush.StartPoint = new System.Windows.Point(0, 0);
+            brush.EndPoint = new System.Windows.Point(1, 0);
+            brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(0, 255, 255, 255), 0.0));
+            brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(118, 255, 255, 255), 0.25));
+            brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(85, 40, 84, 54), 0.5));
+            brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(118, 255, 255, 255), 0.75));
+            brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(0, 255, 255, 255), 1.0));
+            brush.Freeze();
+            return brush;
+        }
+
+        private static System.Windows.Media.Brush CreateOuterGlassBrush(int alpha, int r, int g, int b)
+        {
+            if (alpha <= 0)
+            {
+                return BrushTransparent;
+            }
+            byte topA = (byte)Math.Min(230, alpha + 18);
+            byte midA = (byte)Math.Min(230, alpha);
+            byte botA = (byte)Math.Min(230, alpha + 10);
+            System.Windows.Media.LinearGradientBrush brush = new System.Windows.Media.LinearGradientBrush();
+            brush.StartPoint = new System.Windows.Point(0, 0);
+            brush.EndPoint = new System.Windows.Point(0.25, 1);
+            brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(topA, 255, 255, 252), 0.0));
+            brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(midA, (byte)r, (byte)g, (byte)b), 0.45));
+            brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(botA, (byte)Math.Max(0, r - 6), (byte)Math.Max(0, g - 6), (byte)Math.Max(0, b - 8)), 1.0));
+            brush.Freeze();
+            return brush;
         }
 
         private static Border CreateSectionCard()
@@ -1883,7 +2082,7 @@ namespace DeskTray
             btn.BorderThickness = new Thickness(0);
             btn.Cursor = Cursors.Hand;
             btn.ToolTip = tooltip;
-            btn.Template = CreateFlatButtonTemplate(new CornerRadius(4));
+            btn.Template = CreateFlatButtonTemplate(new CornerRadius(8));
             return btn;
         }
 
@@ -1899,7 +2098,7 @@ namespace DeskTray
             btn.Padding = new Thickness(5, 1, 5, 1);
             btn.Cursor = Cursors.Hand;
             btn.ToolTip = tooltip;
-            btn.Template = CreateFlatButtonTemplate(new CornerRadius(4));
+            btn.Template = CreateFlatButtonTemplate(new CornerRadius(8));
             return btn;
         }
 
