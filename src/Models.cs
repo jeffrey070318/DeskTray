@@ -54,6 +54,9 @@ namespace JustFrame.DeskTray
         [DataMember]
         public double InboxRowRatio;
 
+        [DataMember]
+        public string ActiveNoteTab;
+
         public AppConfig()
         {
             Left = -1;
@@ -69,6 +72,7 @@ namespace JustFrame.DeskTray
             TodoRowRatio = 1.2;
             NotesRowRatio = 1.0;
             InboxRowRatio = 1.1;
+            ActiveNoteTab = DataStore.NoteTabs[0];
         }
 
         public void Normalize()
@@ -83,6 +87,7 @@ namespace JustFrame.DeskTray
             if (TodoRowRatio < 0.2) TodoRowRatio = 1.2;
             if (NotesRowRatio < 0.2) NotesRowRatio = 1.0;
             if (InboxRowRatio < 0.2) InboxRowRatio = 1.1;
+            ActiveNoteTab = DataStore.NormalizeNoteTab(ActiveNoteTab);
         }
     }
 
@@ -225,6 +230,8 @@ namespace JustFrame.DeskTray
     /* 管理程序同级 data\ 目录下的配置、待办、笔记与真实 Inbox 文件夹 */
     internal class DataStore
     {
+        public static readonly string[] NoteTabs = new string[] { "学业", "RM", "其他" };
+
         public string DataDir;
         public string ConfigPath;
         public string TodosPath;
@@ -243,13 +250,49 @@ namespace JustFrame.DeskTray
             EnsureLayout();
         }
 
+        public static string NormalizeNoteTab(string tabName)
+        {
+            if (!string.IsNullOrEmpty(tabName))
+            {
+                foreach (string candidate in NoteTabs)
+                {
+                    if (string.Equals(candidate, tabName, StringComparison.Ordinal))
+                    {
+                        return candidate;
+                    }
+                }
+            }
+            return NoteTabs[0];
+        }
+
+        public string GetNotePath(string tabName)
+        {
+            return Path.Combine(DataDir, NormalizeNoteTab(tabName) + ".md");
+        }
+
         public void EnsureLayout()
         {
             Directory.CreateDirectory(DataDir);
             Directory.CreateDirectory(InboxDir);
-            if (!File.Exists(NotesPath))
+
+            /* 首次升级时将原有 notes.md 内容迁入 其他.md，原文件保留不删 */
+            string otherPath = GetNotePath("其他");
+            if (!File.Exists(otherPath) && File.Exists(NotesPath))
             {
-                File.WriteAllText(NotesPath, string.Empty, new UTF8Encoding(false));
+                string legacyText = File.ReadAllText(NotesPath, Encoding.UTF8);
+                if (!string.IsNullOrEmpty(legacyText))
+                {
+                    File.WriteAllText(otherPath, legacyText, new UTF8Encoding(false));
+                }
+            }
+
+            foreach (string tab in NoteTabs)
+            {
+                string tabPath = GetNotePath(tab);
+                if (!File.Exists(tabPath))
+                {
+                    File.WriteAllText(tabPath, string.Empty, new UTF8Encoding(false));
+                }
             }
         }
 
@@ -285,18 +328,19 @@ namespace JustFrame.DeskTray
             SaveJson<List<TodoItem>>(TodosPath, items);
         }
 
-        public string LoadNotes()
+        public string LoadNotes(string tabName)
         {
-            if (!File.Exists(NotesPath))
+            string path = GetNotePath(tabName);
+            if (!File.Exists(path))
             {
                 return string.Empty;
             }
-            return File.ReadAllText(NotesPath, Encoding.UTF8);
+            return File.ReadAllText(path, Encoding.UTF8);
         }
 
-        public void SaveNotes(string text)
+        public void SaveNotes(string tabName, string text)
         {
-            File.WriteAllText(NotesPath, text != null ? text : string.Empty, new UTF8Encoding(false));
+            File.WriteAllText(GetNotePath(tabName), text != null ? text : string.Empty, new UTF8Encoding(false));
         }
 
         private static readonly string[] ImageExtensions = new string[]

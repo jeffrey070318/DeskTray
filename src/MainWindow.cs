@@ -11,6 +11,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Shell;
@@ -75,10 +76,15 @@ namespace JustFrame.DeskTray
         private DateTime? _calSelectedDate;
         private TodoItem _datePopupTargetTodo;
 
+        private const double NoteTabSlotWidth = 38.0;
+
         private TextBlock _notesStatusText;
         private Border _notesHost;
         private Border _notesHintPill;
         private TextBox _notesBox;
+        private TranslateTransform _noteTabThumbTransform;
+        private TextBlock[] _noteTabLabels;
+        private Button _openMdBtn;
 
         private Border _inboxCard;
         private TextBlock _inboxCountText;
@@ -668,16 +674,81 @@ namespace JustFrame.DeskTray
             Grid.SetColumn(notesTitlePill, 0);
             header.Children.Add(notesTitlePill);
 
-            Button openMdBtn = CreateTextLinkButton("打开 .md", "用默认编辑器打开 notes.md");
-            openMdBtn.Click += delegate
+            StackPanel rightControls = new StackPanel();
+            rightControls.Orientation = Orientation.Horizontal;
+            rightControls.VerticalAlignment = VerticalAlignment.Center;
+
+            Border segPill = CreateLiquidGlassBox(new CornerRadius(11), new Thickness(3, 2, 3, 2), BrushGlassPill, false);
+            segPill.Margin = new Thickness(0, 0, 5, 0);
+            segPill.PreviewMouseWheel += delegate (object s, MouseWheelEventArgs e)
+            {
+                int curIdx = Array.IndexOf(DataStore.NoteTabs, _config.ActiveNoteTab);
+                if (curIdx < 0) curIdx = 0;
+                int nextIdx = e.Delta > 0 ? curIdx - 1 : curIdx + 1;
+                if (nextIdx >= 0 && nextIdx < DataStore.NoteTabs.Length)
+                {
+                    SwitchNoteTab(DataStore.NoteTabs[nextIdx], true);
+                }
+                e.Handled = true;
+            };
+
+            Grid segGrid = new Grid();
+            segGrid.Height = 20;
+            for (int i = 0; i < DataStore.NoteTabs.Length; i++)
+            {
+                segGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(NoteTabSlotWidth) });
+            }
+
+            _noteTabThumbTransform = new TranslateTransform(0, 0);
+            Border noteTabThumb = new Border();
+            noteTabThumb.Width = NoteTabSlotWidth;
+            noteTabThumb.Height = 20;
+            noteTabThumb.HorizontalAlignment = HorizontalAlignment.Left;
+            noteTabThumb.CornerRadius = new CornerRadius(8);
+            noteTabThumb.Background = CreateBrush(52, 28, 112, 62);
+            noteTabThumb.BorderThickness = new Thickness(0.8);
+            noteTabThumb.BorderBrush = CreateBrush(115, 28, 112, 62);
+            noteTabThumb.RenderTransform = _noteTabThumbTransform;
+            Grid.SetColumnSpan(noteTabThumb, DataStore.NoteTabs.Length);
+            segGrid.Children.Add(noteTabThumb);
+
+            _noteTabLabels = new TextBlock[DataStore.NoteTabs.Length];
+            for (int i = 0; i < DataStore.NoteTabs.Length; i++)
+            {
+                string capturedTab = DataStore.NoteTabs[i];
+                Border slot = new Border();
+                slot.Background = BrushTransparent;
+                slot.Cursor = Cursors.Hand;
+                slot.ToolTip = string.Format("切换至 {0}.md", capturedTab);
+                slot.MouseLeftButtonUp += delegate { SwitchNoteTab(capturedTab, true); };
+
+                TextBlock label = new TextBlock();
+                label.Text = capturedTab;
+                label.FontSize = 11;
+                label.HorizontalAlignment = HorizontalAlignment.Center;
+                label.VerticalAlignment = VerticalAlignment.Center;
+                _noteTabLabels[i] = label;
+
+                slot.Child = label;
+                Grid.SetColumn(slot, i);
+                segGrid.Children.Add(slot);
+            }
+
+            segPill.Child = segGrid;
+            rightControls.Children.Add(segPill);
+
+            _openMdBtn = CreateTextLinkButton("打开 .md", "用默认编辑器打开当前 .md");
+            _openMdBtn.Click += delegate
             {
                 FlushNotes();
-                OpenPath(_store.NotesPath);
+                OpenPath(_store.GetNotePath(_config.ActiveNoteTab));
             };
             Border openMdPill = CreateLiquidGlassBox(new CornerRadius(11), new Thickness(4, 2, 4, 2), BrushGlassPill, false);
-            openMdPill.Child = openMdBtn;
-            Grid.SetColumn(openMdPill, 1);
-            header.Children.Add(openMdPill);
+            openMdPill.Child = _openMdBtn;
+            rightControls.Children.Add(openMdPill);
+
+            Grid.SetColumn(rightControls, 1);
+            header.Children.Add(rightControls);
 
             Grid.SetRow(header, 0);
             grid.Children.Add(header);
@@ -989,9 +1060,15 @@ namespace JustFrame.DeskTray
         private void LoadInitialData()
         {
             _suppressNoteSave = true;
-            _notesBox.Text = _store.LoadNotes();
+            _notesBox.Text = _store.LoadNotes(_config.ActiveNoteTab);
             _suppressNoteSave = false;
             UpdateNotesBackdrop();
+            int activeNoteIdx = Array.IndexOf(DataStore.NoteTabs, _config.ActiveNoteTab);
+            UpdateNoteTabVisuals(activeNoteIdx >= 0 ? activeNoteIdx : 0, false);
+            if (_openMdBtn != null)
+            {
+                _openMdBtn.ToolTip = string.Format("用默认编辑器打开 {0}.md", _config.ActiveNoteTab);
+            }
 
             RefreshTodoList();
             RefreshInboxList();
@@ -2190,11 +2267,75 @@ namespace JustFrame.DeskTray
             }
         }
 
+        private void SwitchNoteTab(string tabName, bool animate)
+        {
+            string next = DataStore.NormalizeNoteTab(tabName);
+            if (animate && string.Equals(_config.ActiveNoteTab, next, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _notesSaveTimer.Stop();
+            FlushNotes();
+
+            _config.ActiveNoteTab = next;
+            ScheduleConfigSave();
+
+            _suppressNoteSave = true;
+            _notesBox.Text = _store.LoadNotes(_config.ActiveNoteTab);
+            _suppressNoteSave = false;
+            _notesStatusText.Text = "已保存";
+            UpdateNotesBackdrop();
+
+            int idx = Array.IndexOf(DataStore.NoteTabs, _config.ActiveNoteTab);
+            UpdateNoteTabVisuals(idx >= 0 ? idx : 0, animate);
+            if (_openMdBtn != null)
+            {
+                _openMdBtn.ToolTip = string.Format("用默认编辑器打开 {0}.md", _config.ActiveNoteTab);
+            }
+
+            if (animate && _notesBox != null)
+            {
+                DoubleAnimation fade = new DoubleAnimation(0.45, 1.0, new Duration(TimeSpan.FromMilliseconds(140)));
+                fade.EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut };
+                _notesBox.BeginAnimation(UIElement.OpacityProperty, fade);
+            }
+        }
+
+        private void UpdateNoteTabVisuals(int index, bool animate)
+        {
+            double targetX = index * NoteTabSlotWidth;
+            if (_noteTabThumbTransform != null)
+            {
+                if (animate)
+                {
+                    DoubleAnimation slide = new DoubleAnimation(targetX, new Duration(TimeSpan.FromMilliseconds(200)));
+                    slide.EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut };
+                    _noteTabThumbTransform.BeginAnimation(TranslateTransform.XProperty, slide);
+                }
+                else
+                {
+                    _noteTabThumbTransform.BeginAnimation(TranslateTransform.XProperty, null);
+                    _noteTabThumbTransform.X = targetX;
+                }
+            }
+
+            if (_noteTabLabels != null)
+            {
+                for (int i = 0; i < _noteTabLabels.Length; i++)
+                {
+                    bool active = i == index;
+                    _noteTabLabels[i].Foreground = active ? BrushTextPrimary : BrushTextSecondary;
+                    _noteTabLabels[i].FontWeight = active ? FontWeights.Bold : FontWeights.Normal;
+                }
+            }
+        }
+
         private void FlushNotes()
         {
             try
             {
-                _store.SaveNotes(_notesBox.Text);
+                _store.SaveNotes(_config.ActiveNoteTab, _notesBox.Text);
                 _notesStatusText.Text = "已保存";
             }
             catch (Exception ex)
