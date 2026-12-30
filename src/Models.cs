@@ -61,7 +61,7 @@ namespace JustFrame.DeskTray
         {
             Left = -1;
             Top = -1;
-            Width = 430;
+            Width = 540;
             Height = 760;
             TintAlpha = 28;
             BaseR = 253;
@@ -77,7 +77,7 @@ namespace JustFrame.DeskTray
 
         public void Normalize()
         {
-            if (Width < 280) Width = 430;
+            if (Width < 380) Width = 540;
             if (Height < 380) Height = 760;
             if (TintAlpha < 0 || TintAlpha > 216) TintAlpha = 28;
             if (BaseR < 0 || BaseR > 255) BaseR = 253;

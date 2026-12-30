@@ -65,7 +65,12 @@ namespace JustFrame.DeskTray
         private TextBox _todoInput;
         private Button _newTodoDateBtn;
         private string _pendingDueDate;
-        private StackPanel _todoListPanel;
+        private StackPanel _todoDdlPanel;
+        private StackPanel _todoAnytimePanel;
+        private TextBlock _todoDdlCountText;
+        private TextBlock _todoAnytimeCountText;
+        private Border _todoDdlEmptyPill;
+        private Border _todoAnytimeEmptyPill;
         private string _editingTodoId;
 
         private Popup _datePopup;
@@ -120,6 +125,7 @@ namespace JustFrame.DeskTray
         private static readonly System.Windows.Media.Brush BrushOuterRim = CreateGlassRimBrush(195, 85, 115);
         private static readonly System.Windows.Media.Brush BrushTopSheen = CreateTopSheenBrush();
         private static readonly System.Windows.Media.Brush BrushDividerLine = CreateDividerBrush();
+        private static readonly System.Windows.Media.Brush BrushVerticalDividerLine = CreateVerticalDividerBrush();
         private static readonly System.Windows.Media.Brush BrushTransparent = System.Windows.Media.Brushes.Transparent;
 
         public MainWindow(DataStore store)
@@ -160,7 +166,7 @@ namespace JustFrame.DeskTray
             SnapsToDevicePixels = true;
             TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
             TextOptions.SetTextRenderingMode(this, TextRenderingMode.Auto);
-            MinWidth = 300;
+            MinWidth = 420;
             MinHeight = 400;
             Width = _config.Width;
             Height = _config.Height;
@@ -630,16 +636,90 @@ namespace JustFrame.DeskTray
             Grid.SetRow(inputWrap, 1);
             grid.Children.Add(inputWrap);
 
-            ScrollViewer scroller = new ScrollViewer();
-            scroller.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
-            scroller.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
-            _todoListPanel = new StackPanel();
-            scroller.Content = _todoListPanel;
-            Grid.SetRow(scroller, 2);
-            grid.Children.Add(scroller);
+            Grid columnsGrid = new Grid();
+            columnsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.35, GridUnitType.Star) });
+            columnsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(10) });
+            columnsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.0, GridUnitType.Star) });
+
+            UIElement ddlCol = BuildTodoColumn("DDL", "暂无 DDL", out _todoDdlCountText, out _todoDdlPanel, out _todoDdlEmptyPill);
+            Grid.SetColumn(ddlCol, 0);
+            columnsGrid.Children.Add(ddlCol);
+
+            Border vLine = new Border();
+            vLine.Width = 1;
+            vLine.HorizontalAlignment = HorizontalAlignment.Center;
+            vLine.Margin = new Thickness(0, 4, 0, 4);
+            vLine.Background = BrushVerticalDividerLine;
+            vLine.IsHitTestVisible = false;
+            Grid.SetColumn(vLine, 1);
+            columnsGrid.Children.Add(vLine);
+
+            UIElement anytimeCol = BuildTodoColumn("随时", "暂无随时待办", out _todoAnytimeCountText, out _todoAnytimePanel, out _todoAnytimeEmptyPill);
+            Grid.SetColumn(anytimeCol, 2);
+            columnsGrid.Children.Add(anytimeCol);
+
+            Grid.SetRow(columnsGrid, 2);
+            grid.Children.Add(columnsGrid);
 
             card.Child = grid;
             return card;
+        }
+
+        private UIElement BuildTodoColumn(string label, string emptyHint, out TextBlock countText, out StackPanel listPanel, out Border emptyPill)
+        {
+            Grid col = new Grid();
+            col.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            col.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+            StackPanel subRow = new StackPanel();
+            subRow.Orientation = Orientation.Horizontal;
+            subRow.VerticalAlignment = VerticalAlignment.Center;
+
+            TextBlock subLabel = new TextBlock();
+            subLabel.Text = label;
+            subLabel.FontSize = 11.5;
+            subLabel.FontWeight = FontWeights.Bold;
+            subLabel.Foreground = BrushTextSecondary;
+            subRow.Children.Add(subLabel);
+
+            countText = new TextBlock();
+            countText.FontSize = 10.5;
+            countText.FontWeight = FontWeights.Normal;
+            countText.Foreground = BrushTextSecondary;
+            Border subCountPill = CreateMicroPill(new Thickness(5, 0.5, 5, 0.5), new Thickness(5, 0, 0, 0));
+            subCountPill.Child = countText;
+            subRow.Children.Add(subCountPill);
+
+            Border subPill = CreateLiquidGlassBox(new CornerRadius(9), new Thickness(8, 2, 6, 2), BrushGlassPill, false);
+            subPill.HorizontalAlignment = HorizontalAlignment.Left;
+            subPill.Margin = new Thickness(0, 0, 0, 4);
+            subPill.Child = subRow;
+            Grid.SetRow(subPill, 0);
+            col.Children.Add(subPill);
+
+            Grid body = new Grid();
+            TextBlock hintTxt = new TextBlock();
+            hintTxt.Text = emptyHint;
+            hintTxt.FontSize = 11.5;
+            hintTxt.FontWeight = FontWeights.Normal;
+            hintTxt.Foreground = BrushTextMuted;
+
+            emptyPill = CreateLiquidGlassBox(new CornerRadius(9), new Thickness(10, 5, 10, 5), BrushGlassPill, false);
+            emptyPill.HorizontalAlignment = HorizontalAlignment.Center;
+            emptyPill.VerticalAlignment = VerticalAlignment.Center;
+            emptyPill.Child = hintTxt;
+            body.Children.Add(emptyPill);
+
+            ScrollViewer scroller = new ScrollViewer();
+            scroller.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+            scroller.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
+            listPanel = new StackPanel();
+            scroller.Content = listPanel;
+            body.Children.Add(scroller);
+
+            Grid.SetRow(body, 1);
+            col.Children.Add(body);
+            return col;
         }
 
         private UIElement BuildNotesCard()
@@ -1321,41 +1401,72 @@ namespace JustFrame.DeskTray
         private void RefreshTodoList()
         {
             _lastRenderDate = DateTime.Today;
-            _todoListPanel.Children.Clear();
+            _todoDdlPanel.Children.Clear();
+            _todoAnytimePanel.Children.Clear();
 
-            List<TodoItem> sorted = new List<TodoItem>(_todos);
-            sorted.Sort(delegate (TodoItem a, TodoItem b)
+            List<TodoItem> ddlItems = new List<TodoItem>();
+            List<TodoItem> anytimeItems = new List<TodoItem>();
+            foreach (TodoItem t in _todos)
+            {
+                DateTime dt;
+                if (TodoItem.TryParseDueDate(t.DueDate, out dt))
+                {
+                    ddlItems.Add(t);
+                }
+                else
+                {
+                    anytimeItems.Add(t);
+                }
+            }
+
+            ddlItems.Sort(delegate (TodoItem a, TodoItem b)
             {
                 int doneCmp = a.Done.CompareTo(b.Done);
                 if (doneCmp != 0) return doneCmp;
                 int pinCmp = b.Pinned.CompareTo(a.Pinned);
                 if (pinCmp != 0) return pinCmp;
-
                 DateTime da, db;
-                bool hasA = TodoItem.TryParseDueDate(a.DueDate, out da);
-                bool hasB = TodoItem.TryParseDueDate(b.DueDate, out db);
-                if (hasA != hasB) return hasA ? -1 : 1;
-                if (hasA)
-                {
-                    int dueCmp = da.CompareTo(db);
-                    if (dueCmp != 0) return dueCmp;
-                }
+                TodoItem.TryParseDueDate(a.DueDate, out da);
+                TodoItem.TryParseDueDate(b.DueDate, out db);
+                int dueCmp = da.CompareTo(db);
+                if (dueCmp != 0) return dueCmp;
                 return string.Compare(b.CreatedAt, a.CreatedAt, StringComparison.Ordinal);
             });
 
-            int openCount = 0;
-            foreach (TodoItem t in sorted)
+            anytimeItems.Sort(delegate (TodoItem a, TodoItem b)
             {
-                if (!t.Done) openCount++;
-                _todoListPanel.Children.Add(BuildTodoRow(t));
+                int doneCmp = a.Done.CompareTo(b.Done);
+                if (doneCmp != 0) return doneCmp;
+                int pinCmp = b.Pinned.CompareTo(a.Pinned);
+                if (pinCmp != 0) return pinCmp;
+                return string.Compare(b.CreatedAt, a.CreatedAt, StringComparison.Ordinal);
+            });
+
+            int ddlOpen = 0;
+            foreach (TodoItem t in ddlItems)
+            {
+                if (!t.Done) ddlOpen++;
+                _todoDdlPanel.Children.Add(BuildTodoRow(t));
             }
-            _todoCountText.Text = string.Format("{0}", openCount);
+
+            int anytimeOpen = 0;
+            foreach (TodoItem t in anytimeItems)
+            {
+                if (!t.Done) anytimeOpen++;
+                _todoAnytimePanel.Children.Add(BuildTodoRow(t));
+            }
+
+            _todoDdlCountText.Text = string.Format("{0}", ddlOpen);
+            _todoAnytimeCountText.Text = string.Format("{0}", anytimeOpen);
+            _todoCountText.Text = string.Format("{0}", ddlOpen + anytimeOpen);
+            _todoDdlEmptyPill.Visibility = ddlItems.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            _todoAnytimeEmptyPill.Visibility = anytimeItems.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private UIElement BuildTodoRow(TodoItem item)
         {
-            Border row = CreateLiquidGlassBox(new CornerRadius(10), new Thickness(10, 6, 10, 6), BrushGlassChip, true);
-            row.Margin = new Thickness(0, 3, 0, 3);
+            Border row = CreateLiquidGlassBox(new CornerRadius(10), new Thickness(8, 5, 8, 5), BrushGlassChip, true);
+            row.Margin = new Thickness(0, 2.5, 0, 2.5);
             row.MouseEnter += delegate { row.Background = BrushGlassChipHover; };
             row.MouseLeave += delegate { row.Background = BrushGlassChip; };
 
@@ -1371,7 +1482,7 @@ namespace JustFrame.DeskTray
             checkBox.BorderThickness = new Thickness(1);
             checkBox.BorderBrush = item.Done ? BrushAccent : CreateBrush(180, 47, 82, 55);
             checkBox.Background = item.Done ? CreateBrush(225, 46, 125, 79) : BrushTransparent;
-            checkBox.Margin = new Thickness(0, 1, 8, 0);
+            checkBox.Margin = new Thickness(0, 1, 7, 0);
             checkBox.VerticalAlignment = VerticalAlignment.Center;
             checkBox.Cursor = Cursors.Hand;
             if (item.Done)
@@ -1397,7 +1508,7 @@ namespace JustFrame.DeskTray
             {
                 TextBox editBox = new TextBox();
                 editBox.Text = item.Text;
-                editBox.FontSize = 13.5;
+                editBox.FontSize = 13;
                 editBox.FontWeight = FontWeights.Normal;
                 editBox.Foreground = BrushTextPrimary;
                 editBox.CaretBrush = BrushTextPrimary;
@@ -1450,7 +1561,7 @@ namespace JustFrame.DeskTray
             {
                 TextBlock txt = new TextBlock();
                 txt.Text = item.Text;
-                txt.FontSize = 13.5;
+                txt.FontSize = 13;
                 txt.FontWeight = FontWeights.Normal;
                 txt.TextWrapping = TextWrapping.Wrap;
                 txt.VerticalAlignment = VerticalAlignment.Center;
@@ -1476,7 +1587,8 @@ namespace JustFrame.DeskTray
             rightTags.VerticalAlignment = VerticalAlignment.Center;
 
             DateTime dueDt;
-            if (TodoItem.TryParseDueDate(item.DueDate, out dueDt))
+            bool hasDue = TodoItem.TryParseDueDate(item.DueDate, out dueDt);
+            if (hasDue)
             {
                 int diff = (dueDt.Date - DateTime.Today).Days;
                 string datePrefix = dueDt.ToString("M.d");
@@ -1515,15 +1627,15 @@ namespace JustFrame.DeskTray
 
                 Border dueBadge = new Border();
                 dueBadge.CornerRadius = new CornerRadius(6);
-                dueBadge.Padding = new Thickness(6, 1.5, 6, 1.5);
-                dueBadge.Margin = new Thickness(6, 0, 0, 0);
+                dueBadge.Padding = new Thickness(5, 1.5, 5, 1.5);
+                dueBadge.Margin = new Thickness(5, 0, 0, 0);
                 dueBadge.Background = badgeBg;
                 dueBadge.Cursor = Cursors.Hand;
                 dueBadge.ToolTip = string.Format("截止: {0}（点击修改）", item.DueDate);
 
                 TextBlock dueTxt = new TextBlock();
                 dueTxt.Text = badgeText;
-                dueTxt.FontSize = 11.5;
+                dueTxt.FontSize = 11;
                 dueTxt.FontWeight = badgeWeight;
                 dueTxt.Foreground = badgeBrush;
                 dueBadge.Child = dueTxt;
@@ -1558,6 +1670,19 @@ namespace JustFrame.DeskTray
                 OpenDatePopup(item, row);
             };
             menu.Items.Add(dateMi);
+
+            if (hasDue)
+            {
+                MenuItem clearDateMi = new MenuItem();
+                clearDateMi.Header = "清除截止日期（移至随时）";
+                clearDateMi.Click += delegate
+                {
+                    item.DueDate = null;
+                    _store.SaveTodos(_todos);
+                    RefreshTodoList();
+                };
+                menu.Items.Add(clearDateMi);
+            }
 
             MenuItem pinMi = new MenuItem();
             pinMi.Header = item.Pinned ? "取消置顶" : "置顶";
@@ -2552,6 +2677,20 @@ namespace JustFrame.DeskTray
             System.Windows.Media.LinearGradientBrush brush = new System.Windows.Media.LinearGradientBrush();
             brush.StartPoint = new System.Windows.Point(0, 0);
             brush.EndPoint = new System.Windows.Point(1, 0);
+            brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(0, 255, 255, 255), 0.0));
+            brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(118, 255, 255, 255), 0.25));
+            brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(85, 40, 84, 54), 0.5));
+            brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(118, 255, 255, 255), 0.75));
+            brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(0, 255, 255, 255), 1.0));
+            brush.Freeze();
+            return brush;
+        }
+
+        private static System.Windows.Media.LinearGradientBrush CreateVerticalDividerBrush()
+        {
+            System.Windows.Media.LinearGradientBrush brush = new System.Windows.Media.LinearGradientBrush();
+            brush.StartPoint = new System.Windows.Point(0, 0);
+            brush.EndPoint = new System.Windows.Point(0, 1);
             brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(0, 255, 255, 255), 0.0));
             brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(118, 255, 255, 255), 0.25));
             brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(85, 40, 84, 54), 0.5));
