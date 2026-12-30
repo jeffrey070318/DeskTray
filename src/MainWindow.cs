@@ -38,8 +38,11 @@ namespace JustFrame.DeskTray
         private DispatcherTimer _notesSaveTimer;
         private DispatcherTimer _statusClearTimer;
         private DispatcherTimer _configSaveTimer;
-        private DispatcherTimer _dayCheckTimer;
+        private DispatcherTimer _clockTimer;
         private DateTime _lastRenderDate = DateTime.Today;
+        private TextBlock _clockDateText;
+        private TextBlock _clockTimeText;
+        private static readonly string[] WeekdayNames = new string[] { "周日", "周一", "周二", "周三", "周四", "周五", "周六" };
 
         private Border _rootBorder;
         private Grid _contentGrid;
@@ -199,17 +202,9 @@ namespace JustFrame.DeskTray
                 SaveCurrentConfig();
             };
 
-            _dayCheckTimer = new DispatcherTimer();
-            _dayCheckTimer.Interval = TimeSpan.FromMinutes(15);
-            _dayCheckTimer.Tick += delegate
-            {
-                if (DateTime.Today != _lastRenderDate)
-                {
-                    _lastRenderDate = DateTime.Today;
-                    RefreshTodoList();
-                }
-            };
-            _dayCheckTimer.Start();
+            _clockTimer = new DispatcherTimer();
+            _clockTimer.Interval = TimeSpan.FromMilliseconds(500);
+            _clockTimer.Tick += delegate { UpdateClockText(); };
         }
 
         private void BuildUi()
@@ -223,12 +218,17 @@ namespace JustFrame.DeskTray
             _rootBorder.Padding = new Thickness(14, 10, 14, 14);
 
             Grid outerGrid = new Grid();
-            outerGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(38) });
+            outerGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(36) });
+            outerGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             outerGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
             UIElement topBar = BuildTopBar();
             Grid.SetRow(topBar, 0);
             outerGrid.Children.Add(topBar);
+
+            UIElement clockBar = BuildClockBar();
+            Grid.SetRow(clockBar, 1);
+            outerGrid.Children.Add(clockBar);
 
             _contentGrid = new Grid();
             _todoRow = new RowDefinition { Height = new GridLength(_config.TodoRowRatio, GridUnitType.Star), MinHeight = 96 };
@@ -261,7 +261,7 @@ namespace JustFrame.DeskTray
             Grid.SetRow(inboxCard, 4);
             _contentGrid.Children.Add(inboxCard);
 
-            Grid.SetRow(_contentGrid, 1);
+            Grid.SetRow(_contentGrid, 2);
             outerGrid.Children.Add(_contentGrid);
 
             _rootBorder.Child = outerGrid;
@@ -386,6 +386,66 @@ namespace JustFrame.DeskTray
             bar.Children.Add(rightPill);
 
             return bar;
+        }
+
+        private UIElement BuildClockBar()
+        {
+            Border pill = CreateLiquidGlassBox(new CornerRadius(11), new Thickness(11, 4, 11, 4), BrushGlassPill, false);
+            pill.Margin = new Thickness(0, 2, 0, 6);
+            pill.MouseLeftButtonDown += delegate (object sender, MouseButtonEventArgs e)
+            {
+                if (e.LeftButton == MouseButtonState.Pressed && !_config.IsLocked)
+                {
+                    DragMove();
+                }
+            };
+
+            Grid row = new Grid();
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            _clockDateText = new TextBlock();
+            _clockDateText.FontSize = 12;
+            _clockDateText.FontWeight = FontWeights.Normal;
+            _clockDateText.Foreground = BrushTextSecondary;
+            _clockDateText.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(_clockDateText, 0);
+            row.Children.Add(_clockDateText);
+
+            _clockTimeText = new TextBlock();
+            _clockTimeText.FontSize = 13.5;
+            _clockTimeText.FontWeight = FontWeights.Bold;
+            _clockTimeText.Foreground = BrushTextPrimary;
+            _clockTimeText.FontFamily = new System.Windows.Media.FontFamily("Segoe UI, Microsoft YaHei UI");
+            _clockTimeText.VerticalAlignment = VerticalAlignment.Center;
+            _clockTimeText.HorizontalAlignment = HorizontalAlignment.Right;
+            System.Windows.Documents.Typography.SetNumeralAlignment(_clockTimeText, FontNumeralAlignment.Tabular);
+            Grid.SetColumn(_clockTimeText, 1);
+            row.Children.Add(_clockTimeText);
+
+            pill.Child = row;
+            return pill;
+        }
+
+        private void UpdateClockText()
+        {
+            DateTime now = DateTime.Now;
+            string dateStr = string.Format("{0:yyyy年M月d日} {1}", now, WeekdayNames[(int)now.DayOfWeek]);
+            string timeStr = now.ToString("HH:mm:ss");
+
+            if (_clockDateText.Text != dateStr)
+            {
+                _clockDateText.Text = dateStr;
+            }
+            if (_clockTimeText.Text != timeStr)
+            {
+                _clockTimeText.Text = timeStr;
+            }
+            if (now.Date != _lastRenderDate)
+            {
+                _lastRenderDate = now.Date;
+                RefreshTodoList();
+            }
         }
 
         private UIElement BuildSplitter()
@@ -906,6 +966,8 @@ namespace JustFrame.DeskTray
             RefreshTodoList();
             RefreshInboxList();
             UpdateDropModeVisual();
+            UpdateClockText();
+            _clockTimer.Start();
         }
 
         private void BuildDatePopup()
@@ -1855,6 +1917,7 @@ namespace JustFrame.DeskTray
                 return;
             }
 
+            _clockTimer.Stop();
             FlushNotes();
             SaveCurrentConfig();
 
