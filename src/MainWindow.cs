@@ -52,6 +52,8 @@ namespace JustFrame.DeskTray
 
         private Ellipse _modeDot;
         private Border _modeRing;
+        private TextBlock _hotkeyHintText;
+        private string _activeHotkeyLabel = "Alt+Q";
         private TextBlock _alphaLabel;
         private Button _pinBtn;
         private Button _lockBtn;
@@ -318,12 +320,12 @@ namespace JustFrame.DeskTray
             hintBadge.Margin = new Thickness(7, 0, 0, 0);
             hintBadge.VerticalAlignment = VerticalAlignment.Center;
 
-            TextBlock hint = new TextBlock();
-            hint.Text = "Alt+Q";
-            hint.FontSize = 10.5;
-            hint.FontWeight = FontWeights.Normal;
-            hint.Foreground = BrushTextSecondary;
-            hintBadge.Child = hint;
+            _hotkeyHintText = new TextBlock();
+            _hotkeyHintText.Text = _activeHotkeyLabel;
+            _hotkeyHintText.FontSize = 10.5;
+            _hotkeyHintText.FontWeight = FontWeights.Normal;
+            _hotkeyHintText.Foreground = BrushTextSecondary;
+            hintBadge.Child = _hotkeyHintText;
             left.Children.Add(hintBadge);
 
             Border leftPill = CreateLiquidGlassBox(new CornerRadius(12), new Thickness(10, 4, 10, 4), BrushGlassPill, false);
@@ -413,8 +415,8 @@ namespace JustFrame.DeskTray
             row.Children.Add(_clockDateText);
 
             _clockTimeText = new TextBlock();
-            _clockTimeText.FontSize = 13.5;
-            _clockTimeText.FontWeight = FontWeights.Bold;
+            _clockTimeText.FontSize = 13;
+            _clockTimeText.FontWeight = FontWeights.Normal;
             _clockTimeText.Foreground = BrushTextPrimary;
             _clockTimeText.FontFamily = new System.Windows.Media.FontFamily("Segoe UI, Microsoft YaHei UI");
             _clockTimeText.VerticalAlignment = VerticalAlignment.Center;
@@ -1689,7 +1691,40 @@ namespace JustFrame.DeskTray
             NativeMethods.ApplyToolWindowStyle(_hwnd);
             ApplyCurrentBackdrop();
             NativeMethods.AttachToDesktop(_hwnd);
-            NativeMethods.RegisterHotKey(_hwnd, HotkeyId, NativeMethods.MOD_ALT | NativeMethods.MOD_NOREPEAT, NativeMethods.VK_Q);
+            RegisterGlobalHotkey();
+        }
+
+        private void RegisterGlobalHotkey()
+        {
+            if (NativeMethods.RegisterHotKey(_hwnd, HotkeyId, NativeMethods.MOD_ALT | NativeMethods.MOD_NOREPEAT, NativeMethods.VK_Q))
+            {
+                _activeHotkeyLabel = "Alt+Q";
+            }
+            else if (NativeMethods.RegisterHotKey(_hwnd, HotkeyId, NativeMethods.MOD_CONTROL | NativeMethods.MOD_ALT | NativeMethods.MOD_NOREPEAT, NativeMethods.VK_Q))
+            {
+                _activeHotkeyLabel = "Ctrl+Alt+Q";
+            }
+            else if (NativeMethods.RegisterHotKey(_hwnd, HotkeyId, NativeMethods.MOD_ALT | NativeMethods.MOD_NOREPEAT, NativeMethods.VK_OEM_3))
+            {
+                _activeHotkeyLabel = "Alt+~";
+            }
+            else
+            {
+                _activeHotkeyLabel = "热键占用";
+            }
+
+            if (_hotkeyHintText != null)
+            {
+                _hotkeyHintText.Text = _activeHotkeyLabel;
+            }
+            if (_pinBtn != null)
+            {
+                _pinBtn.ToolTip = string.Format("切换置顶呼出 / 贴回壁纸 ({0})", _activeHotkeyLabel);
+            }
+            if (_trayIcon != null)
+            {
+                _trayIcon.Text = string.Format("JustFrame-DeskTray - {0} 切换置顶", _activeHotkeyLabel);
+            }
         }
 
         private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -1797,12 +1832,16 @@ namespace JustFrame.DeskTray
             {
                 if (topmost)
                 {
+                    if (!IsVisible) Show();
+                    if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+                    Topmost = true;
                     NativeMethods.DetachAndTopmost(_hwnd);
                     Activate();
                     _todoInput.Focus();
                 }
                 else
                 {
+                    Topmost = false;
                     NativeMethods.AttachToDesktop(_hwnd);
                 }
             }
