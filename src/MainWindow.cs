@@ -30,12 +30,7 @@ namespace DeskTray
         private HwndSource _hwndSource;
         private bool _isTopmost;
         private bool _isExiting;
-        private bool _isResizingOrMoving;
         private bool _suppressNoteSave;
-        private bool _draggingGrip;
-        private System.Windows.Point _gripStartScreen;
-        private double _gripStartW;
-        private double _gripStartH;
 
         private Forms.NotifyIcon _trayIcon;
         private FileSystemWatcher _inboxWatcher;
@@ -73,6 +68,7 @@ namespace DeskTray
         private TodoItem _datePopupTargetTodo;
 
         private TextBlock _notesStatusText;
+        private Border _notesHost;
         private TextBox _notesBox;
 
         private Border _inboxCard;
@@ -80,6 +76,7 @@ namespace DeskTray
         private TextBlock _dropModeText;
         private Border _dropModeBadge;
         private TextBlock _inboxStatusText;
+        private Border _inboxEmptyPill;
         private TextBlock _inboxEmptyText;
         private StackPanel _inboxListPanel;
 
@@ -97,7 +94,13 @@ namespace DeskTray
         private static readonly System.Windows.Media.Brush BrushDueSoon = CreateBrush(255, 184, 98, 18);
         private static readonly System.Windows.Media.Brush BrushDueOverdue = CreateBrush(255, 186, 52, 52);
         private static readonly System.Windows.Media.Brush BrushDueNormal = CreateBrush(255, 30, 64, 40);
-        private static readonly System.Windows.Media.Brush BrushPopupBg = CreateBrush(196, 252, 248, 240);
+        private static readonly System.Windows.Media.Brush BrushPopupBg = CreateBrush(216, 253, 249, 242);
+        private static readonly System.Windows.Media.Brush BrushChipBg = CreateBrush(182, 255, 253, 247);
+        private static readonly System.Windows.Media.Brush BrushChipHover = CreateBrush(216, 255, 253, 247);
+        private static readonly System.Windows.Media.Brush BrushPillBg = CreateBrush(168, 255, 253, 247);
+        private static readonly System.Windows.Media.Brush BrushNotesIdleBg = CreateBrush(48, 255, 253, 247);
+        private static readonly System.Windows.Media.Brush BrushNotesActiveBg = CreateBrush(186, 255, 253, 247);
+        private static readonly System.Windows.Media.Brush BrushChipBorder = CreateBrush(62, 30, 64, 40);
         private static readonly System.Windows.Media.Brush BrushTransparent = System.Windows.Media.Brushes.Transparent;
 
         public MainWindow(DataStore store)
@@ -128,16 +131,15 @@ namespace DeskTray
         {
             Title = "DeskTray";
             WindowStyle = WindowStyle.None;
-            AllowsTransparency = false;
-            ResizeMode = ResizeMode.NoResize;
+            AllowsTransparency = true;
+            ResizeMode = ResizeMode.CanResize;
             Background = BrushTransparent;
             ShowInTaskbar = false;
             FontFamily = new System.Windows.Media.FontFamily("Microsoft YaHei UI");
             UseLayoutRounding = true;
             SnapsToDevicePixels = true;
             TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
-            TextOptions.SetTextRenderingMode(this, TextRenderingMode.ClearType);
-            RenderOptions.SetClearTypeHint(this, ClearTypeHint.Enabled);
+            TextOptions.SetTextRenderingMode(this, TextRenderingMode.Auto);
             MinWidth = 300;
             MinHeight = 400;
             Width = _config.Width;
@@ -208,11 +210,10 @@ namespace DeskTray
             _rootBorder = new Border();
             _rootBorder.BorderThickness = new Thickness(1);
             _rootBorder.BorderBrush = BrushOuterBorder;
-            _rootBorder.CornerRadius = new CornerRadius(8);
+            _rootBorder.CornerRadius = new CornerRadius(12);
             _rootBorder.Margin = new Thickness(0);
             _rootBorder.Background = CreateBrush((byte)_config.TintAlpha, (byte)_config.BaseR, (byte)_config.BaseG, (byte)_config.BaseB);
             _rootBorder.Padding = new Thickness(12, 8, 12, 12);
-            RenderOptions.SetClearTypeHint(_rootBorder, ClearTypeHint.Enabled);
 
             Grid outerGrid = new Grid();
             outerGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(34) });
@@ -256,54 +257,7 @@ namespace DeskTray
             Grid.SetRow(_contentGrid, 1);
             outerGrid.Children.Add(_contentGrid);
 
-            Grid rootHost = new Grid();
-            rootHost.Children.Add(outerGrid);
-
-            Border resizeGrip = new Border();
-            resizeGrip.Width = 14;
-            resizeGrip.Height = 14;
-            resizeGrip.Background = BrushTransparent;
-            resizeGrip.HorizontalAlignment = HorizontalAlignment.Right;
-            resizeGrip.VerticalAlignment = VerticalAlignment.Bottom;
-            resizeGrip.Margin = new Thickness(0, 0, -10, -10);
-            resizeGrip.Cursor = Cursors.SizeNWSE;
-            resizeGrip.MouseLeftButtonDown += delegate (object s, MouseButtonEventArgs e)
-            {
-                if (_config.IsLocked) return;
-                _draggingGrip = true;
-                _gripStartScreen = PointToScreen(e.GetPosition(this));
-                _gripStartW = ActualWidth > 0 ? ActualWidth : Width;
-                _gripStartH = ActualHeight > 0 ? ActualHeight : Height;
-                resizeGrip.CaptureMouse();
-                if (_hwnd != IntPtr.Zero) NativeMethods.ApplyBackdrop(_hwnd, false);
-                e.Handled = true;
-            };
-            resizeGrip.MouseMove += delegate (object s, MouseEventArgs e)
-            {
-                if (!_draggingGrip) return;
-                System.Windows.Point now = PointToScreen(e.GetPosition(this));
-                double scaleX = 1.0;
-                double scaleY = 1.0;
-                if (_hwndSource != null && _hwndSource.CompositionTarget != null)
-                {
-                    scaleX = _hwndSource.CompositionTarget.TransformToDevice.M11;
-                    scaleY = _hwndSource.CompositionTarget.TransformToDevice.M22;
-                }
-                Width = Math.Max(MinWidth, _gripStartW + (now.X - _gripStartScreen.X) / scaleX);
-                Height = Math.Max(MinHeight, _gripStartH + (now.Y - _gripStartScreen.Y) / scaleY);
-            };
-            resizeGrip.MouseLeftButtonUp += delegate (object s, MouseButtonEventArgs e)
-            {
-                if (!_draggingGrip) return;
-                _draggingGrip = false;
-                resizeGrip.ReleaseMouseCapture();
-                if (_hwnd != IntPtr.Zero) NativeMethods.ApplyBackdrop(_hwnd, true);
-                ScheduleConfigSave();
-                e.Handled = true;
-            };
-            rootHost.Children.Add(resizeGrip);
-
-            _rootBorder.Child = rootHost;
+            _rootBorder.Child = outerGrid;
             Content = _rootBorder;
         }
 
@@ -349,8 +303,12 @@ namespace DeskTray
             hint.Margin = new Thickness(8, 1, 0, 0);
             left.Children.Add(hint);
 
-            Grid.SetColumn(left, 0);
-            bar.Children.Add(left);
+            Border leftPill = CreatePill(new Thickness(7, 2, 7, 2));
+            leftPill.HorizontalAlignment = HorizontalAlignment.Left;
+            leftPill.VerticalAlignment = VerticalAlignment.Center;
+            leftPill.Child = left;
+            Grid.SetColumn(leftPill, 0);
+            bar.Children.Add(leftPill);
 
             StackPanel right = new StackPanel();
             right.Orientation = Orientation.Horizontal;
@@ -391,8 +349,11 @@ namespace DeskTray
             hideBtn.Click += delegate { Hide(); };
             right.Children.Add(hideBtn);
 
-            Grid.SetColumn(right, 1);
-            bar.Children.Add(right);
+            Border rightPill = CreatePill(new Thickness(6, 1, 4, 1));
+            rightPill.VerticalAlignment = VerticalAlignment.Center;
+            rightPill.Child = right;
+            Grid.SetColumn(rightPill, 1);
+            bar.Children.Add(rightPill);
 
             return bar;
         }
@@ -452,8 +413,11 @@ namespace DeskTray
             _todoCountText.Margin = new Thickness(6, 0, 0, 0);
             titleRow.Children.Add(_todoCountText);
 
-            Grid.SetColumn(titleRow, 0);
-            header.Children.Add(titleRow);
+            Border todoTitlePill = CreatePill(new Thickness(6, 2, 6, 2));
+            todoTitlePill.HorizontalAlignment = HorizontalAlignment.Left;
+            todoTitlePill.Child = titleRow;
+            Grid.SetColumn(todoTitlePill, 0);
+            header.Children.Add(todoTitlePill);
 
             Button clearBtn = CreateTextLinkButton("清已完成", "删除所有已勾选的待办");
             clearBtn.Click += delegate
@@ -462,18 +426,20 @@ namespace DeskTray
                 _store.SaveTodos(_todos);
                 RefreshTodoList();
             };
-            Grid.SetColumn(clearBtn, 1);
-            header.Children.Add(clearBtn);
+            Border clearPill = CreatePill(new Thickness(2, 1, 2, 1));
+            clearPill.Child = clearBtn;
+            Grid.SetColumn(clearPill, 1);
+            header.Children.Add(clearPill);
 
             Grid.SetRow(header, 0);
             grid.Children.Add(header);
 
             Border inputWrap = new Border();
-            inputWrap.Background = BrushInputBg;
-            inputWrap.BorderBrush = CreateBrush(120, 47, 82, 55);
-            inputWrap.BorderThickness = new Thickness(0, 0, 0, 1);
-            inputWrap.CornerRadius = new CornerRadius(0);
-            inputWrap.Padding = new Thickness(2, 4, 2, 4);
+            inputWrap.Background = BrushChipBg;
+            inputWrap.BorderBrush = BrushChipBorder;
+            inputWrap.BorderThickness = new Thickness(1);
+            inputWrap.CornerRadius = new CornerRadius(6);
+            inputWrap.Padding = new Thickness(8, 4, 6, 4);
             inputWrap.Margin = new Thickness(0, 0, 0, 6);
 
             Grid inputGrid = new Grid();
@@ -592,8 +558,11 @@ namespace DeskTray
             _notesStatusText.Margin = new Thickness(8, 1, 0, 0);
             titleRow.Children.Add(_notesStatusText);
 
-            Grid.SetColumn(titleRow, 0);
-            header.Children.Add(titleRow);
+            Border notesTitlePill = CreatePill(new Thickness(6, 2, 6, 2));
+            notesTitlePill.HorizontalAlignment = HorizontalAlignment.Left;
+            notesTitlePill.Child = titleRow;
+            Grid.SetColumn(notesTitlePill, 0);
+            header.Children.Add(notesTitlePill);
 
             Button openMdBtn = CreateTextLinkButton("打开 .md", "用默认编辑器打开 notes.md");
             openMdBtn.Click += delegate
@@ -601,11 +570,20 @@ namespace DeskTray
                 FlushNotes();
                 OpenPath(_store.NotesPath);
             };
-            Grid.SetColumn(openMdBtn, 1);
-            header.Children.Add(openMdBtn);
+            Border openMdPill = CreatePill(new Thickness(2, 1, 2, 1));
+            openMdPill.Child = openMdBtn;
+            Grid.SetColumn(openMdPill, 1);
+            header.Children.Add(openMdPill);
 
             Grid.SetRow(header, 0);
             grid.Children.Add(header);
+
+            _notesHost = new Border();
+            _notesHost.CornerRadius = new CornerRadius(6);
+            _notesHost.Padding = new Thickness(6, 4, 6, 4);
+            _notesHost.BorderThickness = new Thickness(1);
+            _notesHost.Background = BrushNotesIdleBg;
+            _notesHost.BorderBrush = BrushTransparent;
 
             _notesBox = new TextBox();
             _notesBox.AcceptsReturn = true;
@@ -618,8 +596,11 @@ namespace DeskTray
             _notesBox.FontSize = 13.5;
             _notesBox.FontWeight = FontWeights.Normal;
             _notesBox.Padding = new Thickness(2);
+            _notesBox.GotKeyboardFocus += delegate { UpdateNotesBackdrop(); };
+            _notesBox.LostKeyboardFocus += delegate { UpdateNotesBackdrop(); };
             _notesBox.TextChanged += delegate
             {
+                UpdateNotesBackdrop();
                 if (_suppressNoteSave)
                 {
                     return;
@@ -629,8 +610,9 @@ namespace DeskTray
                 _notesSaveTimer.Start();
             };
 
-            Grid.SetRow(_notesBox, 1);
-            grid.Children.Add(_notesBox);
+            _notesHost.Child = _notesBox;
+            Grid.SetRow(_notesHost, 1);
+            grid.Children.Add(_notesHost);
 
             card.Child = grid;
             return card;
@@ -672,8 +654,11 @@ namespace DeskTray
             _inboxCountText.Margin = new Thickness(6, 0, 0, 0);
             titleRow.Children.Add(_inboxCountText);
 
-            Grid.SetColumn(titleRow, 0);
-            header.Children.Add(titleRow);
+            Border inboxTitlePill = CreatePill(new Thickness(6, 2, 6, 2));
+            inboxTitlePill.HorizontalAlignment = HorizontalAlignment.Left;
+            inboxTitlePill.Child = titleRow;
+            Grid.SetColumn(inboxTitlePill, 0);
+            header.Children.Add(inboxTitlePill);
 
             StackPanel actions = new StackPanel();
             actions.Orientation = Orientation.Horizontal;
@@ -682,10 +667,10 @@ namespace DeskTray
             _dropModeBadge = new Border();
             _dropModeBadge.CornerRadius = new CornerRadius(4);
             _dropModeBadge.BorderThickness = new Thickness(1);
-            _dropModeBadge.BorderBrush = BrushCardBorder;
-            _dropModeBadge.Background = BrushInputBg;
+            _dropModeBadge.BorderBrush = BrushChipBorder;
+            _dropModeBadge.Background = BrushTransparent;
             _dropModeBadge.Padding = new Thickness(6, 1, 6, 1);
-            _dropModeBadge.Margin = new Thickness(0, 0, 6, 0);
+            _dropModeBadge.Margin = new Thickness(0, 0, 4, 0);
             _dropModeBadge.Cursor = Cursors.Hand;
             _dropModeBadge.ToolTip = "点击切换拖入默认方式（按住 Ctrl 可临时反转）";
 
@@ -706,8 +691,10 @@ namespace DeskTray
             openDirBtn.Click += delegate { OpenPath(_store.InboxDir); };
             actions.Children.Add(openDirBtn);
 
-            Grid.SetColumn(actions, 1);
-            header.Children.Add(actions);
+            Border actionsPill = CreatePill(new Thickness(3, 1, 2, 1));
+            actionsPill.Child = actions;
+            Grid.SetColumn(actionsPill, 1);
+            header.Children.Add(actionsPill);
 
             Grid.SetRow(header, 0);
             grid.Children.Add(header);
@@ -716,13 +703,15 @@ namespace DeskTray
             _inboxEmptyText = new TextBlock();
             _inboxEmptyText.FontSize = 12;
             _inboxEmptyText.FontWeight = FontWeights.Normal;
-            _inboxEmptyText.Foreground = BrushTextMuted;
+            _inboxEmptyText.Foreground = BrushTextSecondary;
             _inboxEmptyText.TextWrapping = TextWrapping.Wrap;
             _inboxEmptyText.TextAlignment = TextAlignment.Center;
-            _inboxEmptyText.HorizontalAlignment = HorizontalAlignment.Center;
-            _inboxEmptyText.VerticalAlignment = VerticalAlignment.Center;
-            _inboxEmptyText.Margin = new Thickness(10);
-            body.Children.Add(_inboxEmptyText);
+
+            _inboxEmptyPill = CreatePill(new Thickness(12, 8, 12, 8));
+            _inboxEmptyPill.HorizontalAlignment = HorizontalAlignment.Center;
+            _inboxEmptyPill.VerticalAlignment = VerticalAlignment.Center;
+            _inboxEmptyPill.Child = _inboxEmptyText;
+            body.Children.Add(_inboxEmptyPill);
 
             ScrollViewer scroller = new ScrollViewer();
             scroller.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
@@ -857,6 +846,7 @@ namespace DeskTray
             _suppressNoteSave = true;
             _notesBox.Text = _store.LoadNotes();
             _suppressNoteSave = false;
+            UpdateNotesBackdrop();
 
             RefreshTodoList();
             RefreshInboxList();
@@ -1075,7 +1065,7 @@ namespace DeskTray
         {
             if (_datePopupFrame != null)
             {
-                byte a = (byte)Math.Max(115, Math.Min(215, _config.TintAlpha + 85));
+                byte a = (byte)Math.Max(205, Math.Min(240, _config.TintAlpha + 180));
                 _datePopupFrame.Background = CreateBrush(a, (byte)_config.BaseR, (byte)_config.BaseG, (byte)_config.BaseB);
             }
         }
@@ -1145,12 +1135,14 @@ namespace DeskTray
         private UIElement BuildTodoRow(TodoItem item)
         {
             Border row = new Border();
-            row.CornerRadius = new CornerRadius(5);
-            row.Padding = new Thickness(4, 3, 4, 3);
-            row.Margin = new Thickness(0, 1, 0, 1);
-            row.Background = BrushTransparent;
-            row.MouseEnter += delegate { row.Background = BrushHoverBg; };
-            row.MouseLeave += delegate { row.Background = BrushTransparent; };
+            row.CornerRadius = new CornerRadius(6);
+            row.Padding = new Thickness(8, 5, 8, 5);
+            row.Margin = new Thickness(0, 2, 0, 2);
+            row.Background = BrushChipBg;
+            row.BorderBrush = BrushChipBorder;
+            row.BorderThickness = new Thickness(1);
+            row.MouseEnter += delegate { row.Background = BrushChipHover; };
+            row.MouseLeave += delegate { row.Background = BrushChipBg; };
 
             Grid grid = new Grid();
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -1385,7 +1377,7 @@ namespace DeskTray
             List<InboxEntry> entries = _store.LoadInboxEntries();
             _inboxListPanel.Children.Clear();
             _inboxCountText.Text = string.Format("{0}", entries.Count);
-            _inboxEmptyText.Visibility = entries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            _inboxEmptyPill.Visibility = entries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
             foreach (InboxEntry entry in entries)
             {
@@ -1396,14 +1388,16 @@ namespace DeskTray
         private UIElement BuildInboxRow(InboxEntry entry)
         {
             Border row = new Border();
-            row.CornerRadius = new CornerRadius(5);
-            row.Padding = new Thickness(4, 3, 6, 3);
-            row.Margin = new Thickness(0, 1, 0, 1);
-            row.Background = BrushTransparent;
+            row.CornerRadius = new CornerRadius(6);
+            row.Padding = new Thickness(7, 5, 8, 5);
+            row.Margin = new Thickness(0, 2, 0, 2);
+            row.Background = BrushChipBg;
+            row.BorderBrush = BrushChipBorder;
+            row.BorderThickness = new Thickness(1);
             row.Cursor = Cursors.Hand;
             row.ToolTip = entry.FullPath;
-            row.MouseEnter += delegate { row.Background = BrushHoverBg; };
-            row.MouseLeave += delegate { row.Background = BrushTransparent; };
+            row.MouseEnter += delegate { row.Background = BrushChipHover; };
+            row.MouseLeave += delegate { row.Background = BrushChipBg; };
             row.MouseLeftButtonDown += delegate (object s, MouseButtonEventArgs e)
             {
                 if (e.ClickCount == 2)
@@ -1584,8 +1578,7 @@ namespace DeskTray
             }
 
             NativeMethods.ApplyToolWindowStyle(_hwnd);
-            NativeMethods.EnableGlassFrame(_hwnd);
-            ApplyCurrentBackdrop(false);
+            ApplyCurrentBackdrop();
             NativeMethods.AttachToDesktop(_hwnd);
             NativeMethods.RegisterHotKey(_hwnd, HotkeyId, NativeMethods.MOD_ALT | NativeMethods.MOD_NOREPEAT, NativeMethods.VK_Q);
         }
@@ -1615,29 +1608,40 @@ namespace DeskTray
                 return IntPtr.Zero;
             }
 
-            if (msg == NativeMethods.WM_ERASEBKGND)
+            if (msg == NativeMethods.WM_NCHITTEST && !_config.IsLocked)
             {
-                handled = true;
-                return new IntPtr(1);
-            }
+                int lp = lParam.ToInt32();
+                int x = (short)(lp & 0xFFFF);
+                int y = (short)((lp >> 16) & 0xFFFF);
+                NativeMethods.RECT rect;
+                if (NativeMethods.GetWindowRect(hwnd, out rect))
+                {
+                    const int edge = 6;
+                    bool onLeft = x >= rect.Left && x < rect.Left + edge;
+                    bool onRight = x <= rect.Right && x > rect.Right - edge;
+                    bool onTop = y >= rect.Top && y < rect.Top + edge;
+                    bool onBottom = y <= rect.Bottom && y > rect.Bottom - edge;
 
-            if (msg == NativeMethods.WM_NCCALCSIZE && wParam != IntPtr.Zero)
-            {
-                handled = true;
-                return IntPtr.Zero;
-            }
+                    int hit = 0;
+                    if (onTop && onLeft) hit = NativeMethods.HTTOPLEFT;
+                    else if (onTop && onRight) hit = NativeMethods.HTTOPRIGHT;
+                    else if (onBottom && onLeft) hit = NativeMethods.HTBOTTOMLEFT;
+                    else if (onBottom && onRight) hit = NativeMethods.HTBOTTOMRIGHT;
+                    else if (onLeft) hit = NativeMethods.HTLEFT;
+                    else if (onRight) hit = NativeMethods.HTRIGHT;
+                    else if (onTop) hit = NativeMethods.HTTOP;
+                    else if (onBottom) hit = NativeMethods.HTBOTTOM;
 
-            if (msg == NativeMethods.WM_ENTERSIZEMOVE)
-            {
-                _isResizingOrMoving = true;
-                ApplyCurrentBackdrop(true);
-                return IntPtr.Zero;
+                    if (hit != 0)
+                    {
+                        handled = true;
+                        return new IntPtr(hit);
+                    }
+                }
             }
 
             if (msg == NativeMethods.WM_EXITSIZEMOVE)
             {
-                _isResizingOrMoving = false;
-                ApplyCurrentBackdrop(false);
                 ScheduleConfigSave();
                 return IntPtr.Zero;
             }
@@ -1711,7 +1715,7 @@ namespace DeskTray
                 return;
             }
             _config.TintAlpha = next;
-            ApplyCurrentBackdrop(_isResizingOrMoving);
+            ApplyCurrentBackdrop();
             UpdateAlphaVisual();
             ScheduleConfigSave();
         }
@@ -1722,17 +1726,24 @@ namespace DeskTray
             _alphaLabel.Text = string.Format("{0}%", pct);
         }
 
-        private void ApplyCurrentBackdrop(bool dragFallback)
+        private void ApplyCurrentBackdrop()
         {
             if (_rootBorder != null)
             {
                 _rootBorder.Background = CreateBrush((byte)_config.TintAlpha, (byte)_config.BaseR, (byte)_config.BaseG, (byte)_config.BaseB);
             }
             UpdatePopupBackdrop();
-            if (_hwnd != IntPtr.Zero)
+        }
+
+        private void UpdateNotesBackdrop()
+        {
+            if (_notesHost == null || _notesBox == null)
             {
-                NativeMethods.ApplyBackdrop(_hwnd, !dragFallback);
+                return;
             }
+            bool active = _notesBox.IsKeyboardFocused || !string.IsNullOrEmpty(_notesBox.Text);
+            _notesHost.Background = active ? BrushNotesActiveBg : BrushNotesIdleBg;
+            _notesHost.BorderBrush = active ? BrushChipBorder : BrushTransparent;
         }
 
         private void FlushNotes()
@@ -1826,6 +1837,16 @@ namespace DeskTray
             catch
             {
             }
+        }
+
+        private static Border CreatePill(Thickness padding)
+        {
+            Border pill = new Border();
+            pill.Background = BrushPillBg;
+            pill.CornerRadius = new CornerRadius(5);
+            pill.Padding = padding;
+            pill.VerticalAlignment = VerticalAlignment.Center;
+            return pill;
         }
 
         private static Border CreateSectionCard()

@@ -59,7 +59,7 @@ namespace DeskTray
             Top = -1;
             Width = 430;
             Height = 760;
-            TintAlpha = 32;
+            TintAlpha = 28;
             BaseR = 253;
             BaseG = 249;
             BaseB = 242;
@@ -74,7 +74,7 @@ namespace DeskTray
         {
             if (Width < 280) Width = 430;
             if (Height < 380) Height = 760;
-            if (TintAlpha < 0 || TintAlpha > 216) TintAlpha = 32;
+            if (TintAlpha < 0 || TintAlpha > 216) TintAlpha = 28;
             if (BaseR < 0 || BaseR > 255) BaseR = 253;
             if (BaseG < 0 || BaseG > 255) BaseG = 249;
             if (BaseB < 0 || BaseB > 255) BaseB = 242;
