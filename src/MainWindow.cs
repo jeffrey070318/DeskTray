@@ -60,9 +60,12 @@ namespace DeskTray
         private string _editingTodoId;
 
         private Popup _datePopup;
-        private System.Windows.Controls.Calendar _dateCalendar;
+        private Border _datePopupFrame;
+        private TextBlock _calMonthText;
+        private UniformGrid _calDaysGrid;
+        private DateTime _calDisplayMonth;
+        private DateTime? _calSelectedDate;
         private TodoItem _datePopupTargetTodo;
-        private bool _suppressCalendarEvent;
 
         private TextBlock _notesStatusText;
         private TextBox _notesBox;
@@ -89,7 +92,7 @@ namespace DeskTray
         private static readonly System.Windows.Media.Brush BrushDueSoon = CreateBrush(255, 184, 98, 18);
         private static readonly System.Windows.Media.Brush BrushDueOverdue = CreateBrush(255, 186, 52, 52);
         private static readonly System.Windows.Media.Brush BrushDueNormal = CreateBrush(255, 38, 74, 48);
-        private static readonly System.Windows.Media.Brush BrushPopupBg = CreateBrush(248, 248, 250, 244);
+        private static readonly System.Windows.Media.Brush BrushPopupBg = CreateBrush(196, 252, 248, 240);
         private static readonly System.Windows.Media.Brush BrushTransparent = System.Windows.Media.Brushes.Transparent;
 
         public MainWindow(DataStore store)
@@ -812,20 +815,23 @@ namespace DeskTray
             _datePopup.StaysOpen = false;
             _datePopup.AllowsTransparency = true;
             _datePopup.Placement = PlacementMode.Bottom;
+            _datePopup.VerticalOffset = 4;
 
-            Border frame = new Border();
-            frame.Background = BrushPopupBg;
-            frame.BorderBrush = CreateBrush(140, 47, 82, 55);
-            frame.BorderThickness = new Thickness(1);
-            frame.CornerRadius = new CornerRadius(8);
-            frame.Padding = new Thickness(8);
+            _datePopupFrame = new Border();
+            _datePopupFrame.Background = BrushPopupBg;
+            _datePopupFrame.BorderBrush = BrushOuterBorder;
+            _datePopupFrame.BorderThickness = new Thickness(1);
+            _datePopupFrame.CornerRadius = new CornerRadius(10);
+            _datePopupFrame.Padding = new Thickness(10, 8, 10, 10);
+            _datePopupFrame.Width = 236;
+            _datePopupFrame.UseLayoutRounding = true;
+            _datePopupFrame.SnapsToDevicePixels = true;
 
             StackPanel stack = new StackPanel();
 
             StackPanel quickRow = new StackPanel();
             quickRow.Orientation = Orientation.Horizontal;
             quickRow.HorizontalAlignment = HorizontalAlignment.Center;
-            quickRow.Margin = new Thickness(0, 0, 0, 6);
 
             quickRow.Children.Add(CreateQuickDateButton("今天", 0));
             quickRow.Children.Add(CreateQuickDateButton("明天", 1));
@@ -840,31 +846,145 @@ namespace DeskTray
 
             stack.Children.Add(quickRow);
 
-            _dateCalendar = new System.Windows.Controls.Calendar();
-            _dateCalendar.SelectionMode = CalendarSelectionMode.SingleDate;
-            _dateCalendar.BorderThickness = new Thickness(0);
-            _dateCalendar.Background = BrushTransparent;
-            _dateCalendar.SelectedDatesChanged += delegate
-            {
-                if (_suppressCalendarEvent)
-                {
-                    return;
-                }
-                if (_dateCalendar.SelectedDate.HasValue)
-                {
-                    ApplySelectedDueDate(_dateCalendar.SelectedDate.Value.ToString("yyyy-MM-dd"));
-                }
-            };
-            stack.Children.Add(_dateCalendar);
+            Border divider = new Border();
+            divider.Height = 1;
+            divider.Background = BrushDivider;
+            divider.Margin = new Thickness(0, 5, 0, 6);
+            stack.Children.Add(divider);
 
-            frame.Child = stack;
-            _datePopup.Child = frame;
+            Grid navRow = new Grid();
+            navRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            navRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            navRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            Button prevBtn = CreateIconButton("‹", "上个月");
+            prevBtn.FontSize = 15;
+            prevBtn.Click += delegate
+            {
+                _calDisplayMonth = _calDisplayMonth.AddMonths(-1);
+                RenderCalendarDays();
+            };
+            Grid.SetColumn(prevBtn, 0);
+            navRow.Children.Add(prevBtn);
+
+            _calMonthText = new TextBlock();
+            _calMonthText.FontSize = 12.5;
+            _calMonthText.FontWeight = FontWeights.Bold;
+            _calMonthText.Foreground = BrushTextPrimary;
+            _calMonthText.HorizontalAlignment = HorizontalAlignment.Center;
+            _calMonthText.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(_calMonthText, 1);
+            navRow.Children.Add(_calMonthText);
+
+            Button nextBtn = CreateIconButton("›", "下个月");
+            nextBtn.FontSize = 15;
+            nextBtn.Click += delegate
+            {
+                _calDisplayMonth = _calDisplayMonth.AddMonths(1);
+                RenderCalendarDays();
+            };
+            Grid.SetColumn(nextBtn, 2);
+            navRow.Children.Add(nextBtn);
+
+            stack.Children.Add(navRow);
+
+            UniformGrid weekHeader = new UniformGrid();
+            weekHeader.Columns = 7;
+            weekHeader.Margin = new Thickness(0, 4, 0, 2);
+            string[] weekNames = new string[] { "一", "二", "三", "四", "五", "六", "日" };
+            foreach (string wn in weekNames)
+            {
+                TextBlock wtb = new TextBlock();
+                wtb.Text = wn;
+                wtb.FontSize = 11;
+                wtb.Foreground = BrushTextMuted;
+                wtb.HorizontalAlignment = HorizontalAlignment.Center;
+                wtb.VerticalAlignment = VerticalAlignment.Center;
+                weekHeader.Children.Add(wtb);
+            }
+            stack.Children.Add(weekHeader);
+
+            _calDaysGrid = new UniformGrid();
+            _calDaysGrid.Columns = 7;
+            _calDaysGrid.Rows = 6;
+            stack.Children.Add(_calDaysGrid);
+
+            _datePopupFrame.Child = stack;
+            _datePopup.Child = _datePopupFrame;
+        }
+
+        private void RenderCalendarDays()
+        {
+            DateTime first = new DateTime(_calDisplayMonth.Year, _calDisplayMonth.Month, 1);
+            _calMonthText.Text = string.Format("{0}年{1}月", first.Year, first.Month);
+
+            int offset = ((int)first.DayOfWeek + 6) % 7;
+            DateTime today = DateTime.Today;
+            System.Windows.Media.Brush otherMonthBrush = CreateBrush(115, 56, 94, 65);
+
+            _calDaysGrid.Children.Clear();
+            for (int i = 0; i < 42; i++)
+            {
+                DateTime day = first.AddDays(i - offset);
+                bool isCurrentMonth = day.Month == first.Month;
+                bool isToday = day == today;
+                bool isSelected = _calSelectedDate.HasValue && day == _calSelectedDate.Value.Date;
+
+                Border cell = new Border();
+                cell.Height = 26;
+                cell.CornerRadius = new CornerRadius(5);
+                cell.Margin = new Thickness(1);
+                cell.Cursor = Cursors.Hand;
+
+                TextBlock label = new TextBlock();
+                label.Text = day.Day.ToString();
+                label.FontSize = 11.5;
+                label.HorizontalAlignment = HorizontalAlignment.Center;
+                label.VerticalAlignment = VerticalAlignment.Center;
+
+                if (isSelected)
+                {
+                    cell.Background = BrushAccent;
+                    label.Foreground = System.Windows.Media.Brushes.White;
+                    label.FontWeight = FontWeights.Bold;
+                }
+                else if (isToday)
+                {
+                    cell.Background = BrushTransparent;
+                    cell.BorderThickness = new Thickness(1);
+                    cell.BorderBrush = BrushAccent;
+                    label.Foreground = BrushAccent;
+                    label.FontWeight = FontWeights.Bold;
+                }
+                else
+                {
+                    cell.Background = BrushTransparent;
+                    label.Foreground = isCurrentMonth ? BrushTextPrimary : otherMonthBrush;
+                    label.FontWeight = FontWeights.Normal;
+                }
+
+                if (!isSelected)
+                {
+                    cell.MouseEnter += delegate { cell.Background = BrushHoverBg; };
+                    cell.MouseLeave += delegate { cell.Background = BrushTransparent; };
+                }
+
+                DateTime picked = day;
+                cell.MouseLeftButtonUp += delegate (object s, MouseButtonEventArgs e)
+                {
+                    ApplySelectedDueDate(picked.ToString("yyyy-MM-dd"));
+                    e.Handled = true;
+                };
+
+                cell.Child = label;
+                _calDaysGrid.Children.Add(cell);
+            }
         }
 
         private Button CreateQuickDateButton(string label, int offsetDays)
         {
             Button btn = CreateTextLinkButton(label, string.Format("设为 {0}", DateTime.Today.AddDays(offsetDays).ToString("yyyy-MM-dd")));
-            btn.Foreground = BrushTextPrimary;
+            btn.Foreground = BrushTextSecondary;
             btn.Padding = new Thickness(6, 2, 6, 2);
             btn.Margin = new Thickness(1, 0, 1, 0);
             btn.Click += delegate
@@ -879,22 +999,31 @@ namespace DeskTray
             _datePopupTargetTodo = targetTodo;
             string current = targetTodo != null ? targetTodo.DueDate : _pendingDueDate;
 
-            _suppressCalendarEvent = true;
             DateTime dt;
             if (TodoItem.TryParseDueDate(current, out dt))
             {
-                _dateCalendar.SelectedDate = dt;
-                _dateCalendar.DisplayDate = dt;
+                _calSelectedDate = dt;
+                _calDisplayMonth = new DateTime(dt.Year, dt.Month, 1);
             }
             else
             {
-                _dateCalendar.SelectedDate = null;
-                _dateCalendar.DisplayDate = DateTime.Today;
+                _calSelectedDate = null;
+                _calDisplayMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
             }
-            _suppressCalendarEvent = false;
 
+            UpdatePopupBackdrop();
+            RenderCalendarDays();
             _datePopup.PlacementTarget = anchor;
             _datePopup.IsOpen = true;
+        }
+
+        private void UpdatePopupBackdrop()
+        {
+            if (_datePopupFrame != null)
+            {
+                byte a = (byte)Math.Max(155, Math.Min(230, _config.TintAlpha + 110));
+                _datePopupFrame.Background = CreateBrush(a, (byte)_config.BaseR, (byte)_config.BaseG, (byte)_config.BaseB);
+            }
         }
 
         private void ApplySelectedDueDate(string dueDate)
@@ -1555,6 +1684,7 @@ namespace DeskTray
             {
                 _rootBorder.Background = CreateBrush((byte)_config.TintAlpha, (byte)_config.BaseR, (byte)_config.BaseG, (byte)_config.BaseB);
             }
+            UpdatePopupBackdrop();
         }
 
         private void FlushNotes()
