@@ -38,6 +38,8 @@ namespace DeskTray
         private DispatcherTimer _notesSaveTimer;
         private DispatcherTimer _statusClearTimer;
         private DispatcherTimer _configSaveTimer;
+        private DispatcherTimer _dayCheckTimer;
+        private DateTime _lastRenderDate = DateTime.Today;
 
         private Border _rootBorder;
         private Grid _contentGrid;
@@ -52,8 +54,15 @@ namespace DeskTray
 
         private TextBlock _todoCountText;
         private TextBox _todoInput;
+        private Button _newTodoDateBtn;
+        private string _pendingDueDate;
         private StackPanel _todoListPanel;
         private string _editingTodoId;
+
+        private Popup _datePopup;
+        private System.Windows.Controls.Calendar _dateCalendar;
+        private TodoItem _datePopupTargetTodo;
+        private bool _suppressCalendarEvent;
 
         private TextBlock _notesStatusText;
         private TextBox _notesBox;
@@ -77,6 +86,10 @@ namespace DeskTray
         private static readonly System.Windows.Media.Brush BrushInputBg = System.Windows.Media.Brushes.Transparent;
         private static readonly System.Windows.Media.Brush BrushHoverBg = CreateBrush(28, 47, 41, 40);
         private static readonly System.Windows.Media.Brush BrushOuterBorder = CreateBrush(76, 74, 64, 62);
+        private static readonly System.Windows.Media.Brush BrushDueSoon = CreateBrush(255, 184, 98, 18);
+        private static readonly System.Windows.Media.Brush BrushDueOverdue = CreateBrush(255, 186, 52, 52);
+        private static readonly System.Windows.Media.Brush BrushDueNormal = CreateBrush(210, 74, 64, 62);
+        private static readonly System.Windows.Media.Brush BrushPopupBg = CreateBrush(247, 250, 245, 236);
         private static readonly System.Windows.Media.Brush BrushTransparent = System.Windows.Media.Brushes.Transparent;
         private static readonly System.Windows.Media.Effects.DropShadowEffect TextShadow = CreateTextShadow();
 
@@ -89,6 +102,7 @@ namespace DeskTray
             InitWindowProperties();
             InitTimers();
             BuildUi();
+            BuildDatePopup();
             BuildTrayIcon();
             InitInboxWatcher();
 
@@ -112,16 +126,16 @@ namespace DeskTray
             Background = BrushTransparent;
             ShowInTaskbar = false;
             FontFamily = new System.Windows.Media.FontFamily("Microsoft YaHei UI");
-            MinWidth = 280;
-            MinHeight = 380;
+            MinWidth = 300;
+            MinHeight = 400;
             Width = _config.Width;
             Height = _config.Height;
 
             Rect work = SystemParameters.WorkArea;
             if (_config.Left < 0 || _config.Top < 0 || _config.Left > work.Right - 60 || _config.Top > work.Bottom - 60)
             {
-                Left = Math.Max(work.Left + 16, work.Right - Width - 24);
-                Top = work.Top + 48;
+                Left = Math.Max(work.Left + 16, work.Right - Width - 20);
+                Top = work.Top + 36;
             }
             else
             {
@@ -163,6 +177,18 @@ namespace DeskTray
                 _configSaveTimer.Stop();
                 SaveCurrentConfig();
             };
+
+            _dayCheckTimer = new DispatcherTimer();
+            _dayCheckTimer.Interval = TimeSpan.FromMinutes(15);
+            _dayCheckTimer.Tick += delegate
+            {
+                if (DateTime.Today != _lastRenderDate)
+                {
+                    _lastRenderDate = DateTime.Today;
+                    RefreshTodoList();
+                }
+            };
+            _dayCheckTimer.Start();
         }
 
         private void BuildUi()
@@ -389,8 +415,12 @@ namespace DeskTray
             inputWrap.Margin = new Thickness(0, 0, 0, 6);
 
             Grid inputGrid = new Grid();
+            inputGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            inputGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            Grid textWrap = new Grid();
             TextBlock placeholder = new TextBlock();
-            placeholder.Text = "回车添加待办...";
+            placeholder.Text = "回车添加待办... (可点右侧选截止日期)";
             placeholder.FontSize = 12;
             placeholder.Foreground = BrushTextMuted;
             placeholder.IsHitTestVisible = false;
@@ -411,22 +441,51 @@ namespace DeskTray
             {
                 if (e.Key == Key.Enter)
                 {
-                    string text = _todoInput.Text.Trim();
-                    if (!string.IsNullOrEmpty(text))
+                    string rawText = _todoInput.Text.Trim();
+                    if (!string.IsNullOrEmpty(rawText))
                     {
+                        string cleanText = rawText;
+                        string dueDate = _pendingDueDate;
+                        if (string.IsNullOrEmpty(dueDate))
+                        {
+                            string parsedText;
+                            string parsedDue;
+                            if (TodoItem.TryExtractInlineDate(rawText, out parsedText, out parsedDue))
+                            {
+                                cleanText = parsedText;
+                                dueDate = parsedDue;
+                            }
+                        }
+
                         TodoItem item = new TodoItem();
-                        item.Text = text;
+                        item.Text = cleanText;
+                        item.DueDate = dueDate;
                         _todos.Add(item);
                         _store.SaveTodos(_todos);
                         _todoInput.Text = string.Empty;
+                        _pendingDueDate = null;
+                        UpdatePendingDateButton();
                         RefreshTodoList();
                     }
                     e.Handled = true;
                 }
             };
 
-            inputGrid.Children.Add(placeholder);
-            inputGrid.Children.Add(_todoInput);
+            textWrap.Children.Add(placeholder);
+            textWrap.Children.Add(_todoInput);
+            Grid.SetColumn(textWrap, 0);
+            inputGrid.Children.Add(textWrap);
+
+            _newTodoDateBtn = CreateTextLinkButton("日期", "设置截止日期（也支持末尾输入 @3d 或 @1/15）");
+            _newTodoDateBtn.FontSize = 10.5;
+            _newTodoDateBtn.Margin = new Thickness(6, 0, 0, 0);
+            _newTodoDateBtn.Click += delegate
+            {
+                OpenDatePopup(null, _newTodoDateBtn);
+            };
+            Grid.SetColumn(_newTodoDateBtn, 1);
+            inputGrid.Children.Add(_newTodoDateBtn);
+
             inputWrap.Child = inputGrid;
             Grid.SetRow(inputWrap, 1);
             grid.Children.Add(inputWrap);
@@ -734,8 +793,128 @@ namespace DeskTray
             UpdateDropModeVisual();
         }
 
+        private void BuildDatePopup()
+        {
+            _datePopup = new Popup();
+            _datePopup.StaysOpen = false;
+            _datePopup.AllowsTransparency = true;
+            _datePopup.Placement = PlacementMode.Bottom;
+
+            Border frame = new Border();
+            frame.Background = BrushPopupBg;
+            frame.BorderBrush = CreateBrush(120, 74, 64, 62);
+            frame.BorderThickness = new Thickness(1);
+            frame.CornerRadius = new CornerRadius(8);
+            frame.Padding = new Thickness(8);
+
+            StackPanel stack = new StackPanel();
+
+            StackPanel quickRow = new StackPanel();
+            quickRow.Orientation = Orientation.Horizontal;
+            quickRow.HorizontalAlignment = HorizontalAlignment.Center;
+            quickRow.Margin = new Thickness(0, 0, 0, 6);
+
+            quickRow.Children.Add(CreateQuickDateButton("今天", 0));
+            quickRow.Children.Add(CreateQuickDateButton("明天", 1));
+            quickRow.Children.Add(CreateQuickDateButton("+3天", 3));
+            quickRow.Children.Add(CreateQuickDateButton("+7天", 7));
+
+            Button clearDateBtn = CreateTextLinkButton("清除", "移除截止日期");
+            clearDateBtn.Foreground = BrushDueOverdue;
+            clearDateBtn.Margin = new Thickness(4, 0, 0, 0);
+            clearDateBtn.Click += delegate { ApplySelectedDueDate(null); };
+            quickRow.Children.Add(clearDateBtn);
+
+            stack.Children.Add(quickRow);
+
+            _dateCalendar = new System.Windows.Controls.Calendar();
+            _dateCalendar.SelectionMode = CalendarSelectionMode.SingleDate;
+            _dateCalendar.BorderThickness = new Thickness(0);
+            _dateCalendar.Background = BrushTransparent;
+            _dateCalendar.SelectedDatesChanged += delegate
+            {
+                if (_suppressCalendarEvent)
+                {
+                    return;
+                }
+                if (_dateCalendar.SelectedDate.HasValue)
+                {
+                    ApplySelectedDueDate(_dateCalendar.SelectedDate.Value.ToString("yyyy-MM-dd"));
+                }
+            };
+            stack.Children.Add(_dateCalendar);
+
+            frame.Child = stack;
+            _datePopup.Child = frame;
+        }
+
+        private Button CreateQuickDateButton(string label, int offsetDays)
+        {
+            Button btn = CreateTextLinkButton(label, string.Format("设为 {0}", DateTime.Today.AddDays(offsetDays).ToString("yyyy-MM-dd")));
+            btn.Foreground = BrushTextPrimary;
+            btn.Padding = new Thickness(6, 2, 6, 2);
+            btn.Margin = new Thickness(1, 0, 1, 0);
+            btn.Click += delegate
+            {
+                ApplySelectedDueDate(DateTime.Today.AddDays(offsetDays).ToString("yyyy-MM-dd"));
+            };
+            return btn;
+        }
+
+        private void OpenDatePopup(TodoItem targetTodo, UIElement anchor)
+        {
+            _datePopupTargetTodo = targetTodo;
+            string current = targetTodo != null ? targetTodo.DueDate : _pendingDueDate;
+
+            _suppressCalendarEvent = true;
+            DateTime dt;
+            if (TodoItem.TryParseDueDate(current, out dt))
+            {
+                _dateCalendar.SelectedDate = dt;
+                _dateCalendar.DisplayDate = dt;
+            }
+            else
+            {
+                _dateCalendar.SelectedDate = null;
+                _dateCalendar.DisplayDate = DateTime.Today;
+            }
+            _suppressCalendarEvent = false;
+
+            _datePopup.PlacementTarget = anchor;
+            _datePopup.IsOpen = true;
+        }
+
+        private void ApplySelectedDueDate(string dueDate)
+        {
+            _datePopup.IsOpen = false;
+            if (_datePopupTargetTodo != null)
+            {
+                _datePopupTargetTodo.DueDate = dueDate;
+                _datePopupTargetTodo = null;
+                _store.SaveTodos(_todos);
+                RefreshTodoList();
+                return;
+            }
+            _pendingDueDate = dueDate;
+            UpdatePendingDateButton();
+        }
+
+        private void UpdatePendingDateButton()
+        {
+            DateTime dt;
+            if (TodoItem.TryParseDueDate(_pendingDueDate, out dt))
+            {
+                _newTodoDateBtn.Content = dt.ToString("MM/dd");
+                _newTodoDateBtn.Foreground = BrushAccent;
+                return;
+            }
+            _newTodoDateBtn.Content = "日期";
+            _newTodoDateBtn.Foreground = BrushTextMuted;
+        }
+
         private void RefreshTodoList()
         {
+            _lastRenderDate = DateTime.Today;
             _todoListPanel.Children.Clear();
 
             List<TodoItem> sorted = new List<TodoItem>(_todos);
@@ -745,6 +924,16 @@ namespace DeskTray
                 if (doneCmp != 0) return doneCmp;
                 int pinCmp = b.Pinned.CompareTo(a.Pinned);
                 if (pinCmp != 0) return pinCmp;
+
+                DateTime da, db;
+                bool hasA = TodoItem.TryParseDueDate(a.DueDate, out da);
+                bool hasB = TodoItem.TryParseDueDate(b.DueDate, out db);
+                if (hasA != hasB) return hasA ? -1 : 1;
+                if (hasA)
+                {
+                    int dueCmp = da.CompareTo(db);
+                    if (dueCmp != 0) return dueCmp;
+                }
                 return string.Compare(b.CreatedAt, a.CreatedAt, StringComparison.Ordinal);
             });
 
@@ -877,6 +1066,65 @@ namespace DeskTray
                 grid.Children.Add(txt);
             }
 
+            StackPanel rightTags = new StackPanel();
+            rightTags.Orientation = Orientation.Horizontal;
+            rightTags.VerticalAlignment = VerticalAlignment.Center;
+
+            DateTime dueDt;
+            if (TodoItem.TryParseDueDate(item.DueDate, out dueDt))
+            {
+                int diff = (dueDt.Date - DateTime.Today).Days;
+                string badgeText;
+                System.Windows.Media.Brush badgeBrush;
+                FontWeight badgeWeight = FontWeights.Normal;
+
+                if (diff > 1)
+                {
+                    badgeText = string.Format("剩 {0} 天", diff);
+                    badgeBrush = item.Done ? BrushTextMuted : BrushDueNormal;
+                }
+                else if (diff == 1)
+                {
+                    badgeText = "剩 1 天";
+                    badgeBrush = item.Done ? BrushTextMuted : BrushDueSoon;
+                    badgeWeight = FontWeights.SemiBold;
+                }
+                else if (diff == 0)
+                {
+                    badgeText = "今天截止";
+                    badgeBrush = item.Done ? BrushTextMuted : BrushDueSoon;
+                    badgeWeight = FontWeights.SemiBold;
+                }
+                else
+                {
+                    badgeText = string.Format("超期 {0} 天", -diff);
+                    badgeBrush = item.Done ? BrushTextMuted : BrushDueOverdue;
+                    badgeWeight = FontWeights.SemiBold;
+                }
+
+                Border dueBadge = new Border();
+                dueBadge.CornerRadius = new CornerRadius(3);
+                dueBadge.Padding = new Thickness(4, 0, 4, 0);
+                dueBadge.Margin = new Thickness(6, 0, 0, 0);
+                dueBadge.Background = BrushTransparent;
+                dueBadge.Cursor = Cursors.Hand;
+                dueBadge.ToolTip = string.Format("截止: {0}（点击修改）", item.DueDate);
+
+                TextBlock dueTxt = new TextBlock();
+                dueTxt.Text = badgeText;
+                dueTxt.FontSize = 10.5;
+                dueTxt.FontWeight = badgeWeight;
+                dueTxt.Foreground = badgeBrush;
+                dueBadge.Child = dueTxt;
+
+                dueBadge.MouseLeftButtonUp += delegate (object s, MouseButtonEventArgs e)
+                {
+                    OpenDatePopup(item, dueBadge);
+                    e.Handled = true;
+                };
+                rightTags.Children.Add(dueBadge);
+            }
+
             if (item.Pinned)
             {
                 TextBlock pinTag = new TextBlock();
@@ -885,11 +1133,21 @@ namespace DeskTray
                 pinTag.Foreground = BrushAccent;
                 pinTag.Margin = new Thickness(6, 0, 2, 0);
                 pinTag.VerticalAlignment = VerticalAlignment.Center;
-                Grid.SetColumn(pinTag, 2);
-                grid.Children.Add(pinTag);
+                rightTags.Children.Add(pinTag);
             }
 
+            Grid.SetColumn(rightTags, 2);
+            grid.Children.Add(rightTags);
+
             ContextMenu menu = new ContextMenu();
+            MenuItem dateMi = new MenuItem();
+            dateMi.Header = "设置截止日期";
+            dateMi.Click += delegate
+            {
+                OpenDatePopup(item, row);
+            };
+            menu.Items.Add(dateMi);
+
             MenuItem pinMi = new MenuItem();
             pinMi.Header = item.Pinned ? "取消置顶" : "置顶";
             pinMi.Click += delegate

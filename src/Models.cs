@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Windows.Media;
 using Microsoft.VisualBasic.FileIO;
 
@@ -55,8 +57,8 @@ namespace DeskTray
         {
             Left = -1;
             Top = -1;
-            Width = 360;
-            Height = 660;
+            Width = 430;
+            Height = 760;
             TintAlpha = 52;
             BaseR = 252;
             BaseG = 248;
@@ -70,8 +72,8 @@ namespace DeskTray
 
         public void Normalize()
         {
-            if (Width < 260) Width = 360;
-            if (Height < 360) Height = 660;
+            if (Width < 280) Width = 430;
+            if (Height < 380) Height = 760;
             if (TintAlpha < 0 || TintAlpha > 216) TintAlpha = 52;
             if (BaseR < 0 || BaseR > 255) BaseR = 252;
             if (BaseG < 0 || BaseG > 255) BaseG = 248;
@@ -101,11 +103,109 @@ namespace DeskTray
         [DataMember]
         public string CreatedAt;
 
+        [DataMember]
+        public string DueDate;
+
+        private static readonly Regex TrailingDaysRegex = new Regex(@"\s+@(\d{1,4})[dD]$", RegexOptions.Compiled);
+        private static readonly Regex TrailingFullDateRegex = new Regex(@"\s+@(\d{4})-(\d{1,2})-(\d{1,2})$", RegexOptions.Compiled);
+        private static readonly Regex TrailingShortDateRegex = new Regex(@"\s+@(\d{1,2})[./-](\d{1,2})$", RegexOptions.Compiled);
+
         public TodoItem()
         {
             Id = Guid.NewGuid().ToString("N");
             Text = string.Empty;
             CreatedAt = DateTime.UtcNow.ToString("o");
+            DueDate = null;
+        }
+
+        public static bool TryParseDueDate(string dueDate, out DateTime dt)
+        {
+            dt = DateTime.MinValue;
+            if (string.IsNullOrEmpty(dueDate))
+            {
+                return false;
+            }
+            return DateTime.TryParseExact(dueDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out dt);
+        }
+
+        /* 解析待办末尾可选日期简写：@3d / @2027-01-15 / @1/15 / @1.15 */
+        public static bool TryExtractInlineDate(string rawText, out string cleanText, out string dueDate)
+        {
+            cleanText = rawText;
+            dueDate = null;
+            if (string.IsNullOrEmpty(rawText))
+            {
+                return false;
+            }
+
+            Match mDays = TrailingDaysRegex.Match(rawText);
+            if (mDays.Success)
+            {
+                int days;
+                if (int.TryParse(mDays.Groups[1].Value, out days) && days >= 0 && days <= 3650)
+                {
+                    cleanText = rawText.Substring(0, mDays.Index).Trim();
+                    if (!string.IsNullOrEmpty(cleanText))
+                    {
+                        dueDate = DateTime.Today.AddDays(days).ToString("yyyy-MM-dd");
+                        return true;
+                    }
+                }
+            }
+
+            Match mFull = TrailingFullDateRegex.Match(rawText);
+            if (mFull.Success)
+            {
+                int y, mo, d;
+                if (int.TryParse(mFull.Groups[1].Value, out y)
+                    && int.TryParse(mFull.Groups[2].Value, out mo)
+                    && int.TryParse(mFull.Groups[3].Value, out d))
+                {
+                    try
+                    {
+                        DateTime dt = new DateTime(y, mo, d);
+                        cleanText = rawText.Substring(0, mFull.Index).Trim();
+                        if (!string.IsNullOrEmpty(cleanText))
+                        {
+                            dueDate = dt.ToString("yyyy-MM-dd");
+                            return true;
+                        }
+                    }
+                    catch
+                    {
+                    }
+                }
+            }
+
+            Match mShort = TrailingShortDateRegex.Match(rawText);
+            if (mShort.Success)
+            {
+                int mo, d;
+                if (int.TryParse(mShort.Groups[1].Value, out mo)
+                    && int.TryParse(mShort.Groups[2].Value, out d))
+                {
+                    try
+                    {
+                        DateTime dt = new DateTime(DateTime.Today.Year, mo, d);
+                        if (dt < DateTime.Today)
+                        {
+                            dt = new DateTime(DateTime.Today.Year + 1, mo, d);
+                        }
+                        cleanText = rawText.Substring(0, mShort.Index).Trim();
+                        if (!string.IsNullOrEmpty(cleanText))
+                        {
+                            dueDate = dt.ToString("yyyy-MM-dd");
+                            return true;
+                        }
+                    }
+                    catch
+                    {
+                    }
+                }
+            }
+
+            cleanText = rawText;
+            return false;
         }
     }
 
