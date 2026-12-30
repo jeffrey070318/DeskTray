@@ -6,7 +6,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 
-namespace DeskTray
+namespace JustFrame.DeskTray
 {
     /* 封装 Win32 桌面层挂载、全局热键、无边框缩放命中与 Shell 图标提取 */
     internal static class NativeMethods
@@ -47,7 +47,7 @@ namespace DeskTray
         public static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
         public static readonly IntPtr HWND_BROADCAST = new IntPtr(0xFFFF);
 
-        public static readonly int WakeupMessage = RegisterWindowMessage("DeskTray_Wakeup_Message");
+        public static readonly int WakeupMessage = RegisterWindowMessage("JustFrame_DeskTray_Wakeup_Message");
 
         private const uint SHGFI_ICON = 0x00000100;
         private const uint SHGFI_SMALLICON = 0x00000001;
@@ -56,7 +56,7 @@ namespace DeskTray
         private const uint FILE_ATTRIBUTE_NORMAL = 0x00000080;
 
         private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
-        private const string RunValueName = "DeskTray";
+        private const string RunValueName = "JustFrame-DeskTray";
 
         [StructLayout(LayoutKind.Sequential)]
         public struct RECT

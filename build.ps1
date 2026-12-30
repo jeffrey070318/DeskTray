@@ -24,7 +24,7 @@ if ($sources.Count -eq 0) {
     throw '未找到 src/*.cs 源文件'
 }
 
-$outExe = Join-Path $root 'DeskTray.exe'
+$outExe = Join-Path $root 'JustFrame-DeskTray.exe'
 $manifest = Join-Path $root 'src\app.manifest'
 $argsList = @(
     '/target:winexe',

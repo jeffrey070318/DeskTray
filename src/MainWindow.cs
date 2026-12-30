@@ -15,7 +15,7 @@ using System.Windows.Shell;
 using System.Windows.Threading;
 using Forms = System.Windows.Forms;
 
-namespace DeskTray
+namespace JustFrame.DeskTray
 {
     /* 透明毛玻璃三合一桌面工作台主窗口（待办 / 思路 / 待处理文件） */
     internal class MainWindow : Window
@@ -136,7 +136,7 @@ namespace DeskTray
 
         private void InitWindowProperties()
         {
-            Title = "DeskTray";
+            Title = "JustFrame-DeskTray";
             WindowStyle = WindowStyle.None;
             AllowsTransparency = true;
             ResizeMode = ResizeMode.CanResize;
@@ -305,8 +305,8 @@ namespace DeskTray
             left.Children.Add(_modeRing);
 
             TextBlock title = new TextBlock();
-            title.Text = "DeskTray";
-            title.FontSize = 14;
+            title.Text = "JustFrame-DeskTray";
+            title.FontSize = 13;
             title.FontWeight = FontWeights.Bold;
             title.Foreground = BrushTextPrimary;
             left.Children.Add(title);
@@ -793,7 +793,7 @@ namespace DeskTray
         private void BuildTrayIcon()
         {
             _trayIcon = new Forms.NotifyIcon();
-            _trayIcon.Text = "DeskTray - Alt+Q 切换置顶";
+            _trayIcon.Text = "JustFrame-DeskTray - Alt+Q 切换置顶";
             _trayIcon.Icon = CreateTrayIconBitmap();
             _trayIcon.Visible = true;
 

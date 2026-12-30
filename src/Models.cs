@@ -9,7 +9,7 @@ using System.Text.RegularExpressions;
 using System.Windows.Media;
 using Microsoft.VisualBasic.FileIO;
 
-namespace DeskTray
+namespace JustFrame.DeskTray
 {
     [DataContract]
     internal class AppConfig

@@ -1,4 +1,4 @@
-# DeskTray
+# JustFrame-DeskTray
 
 轻量级 Windows 11 桌面透明毛玻璃工作台，零第三方依赖，基于系统内置 `.NET Framework 4.8`（WPF + Win32 Acrylic）编译为单个可执行文件。
 
@@ -28,7 +28,7 @@
 
 ```powershell
 .\build.ps1
-.\DeskTray.exe
+.\JustFrame-DeskTray.exe
 ```
 
 ## 数据目录

@@ -3,7 +3,7 @@ using System.IO;
 using System.Threading;
 using System.Windows;
 
-namespace DeskTray
+namespace JustFrame.DeskTray
 {
     internal static class Program
     {
@@ -11,7 +11,7 @@ namespace DeskTray
         public static void Main()
         {
             bool createdNew;
-            using (Mutex mutex = new Mutex(true, @"Local\DeskTray_SingleInstance_Mutex", out createdNew))
+            using (Mutex mutex = new Mutex(true, @"Local\JustFrame_DeskTray_SingleInstance_Mutex", out createdNew))
             {
                 if (!createdNew)
                 {
