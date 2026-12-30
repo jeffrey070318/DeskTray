@@ -75,21 +75,21 @@ namespace DeskTray
         private TextBlock _inboxEmptyText;
         private StackPanel _inboxListPanel;
 
-        private static readonly System.Windows.Media.Brush BrushTextPrimary = CreateBrush(245, 47, 41, 40);
-        private static readonly System.Windows.Media.Brush BrushTextSecondary = CreateBrush(205, 67, 59, 57);
-        private static readonly System.Windows.Media.Brush BrushTextMuted = CreateBrush(170, 92, 82, 80);
-        private static readonly System.Windows.Media.Brush BrushAccent = CreateBrush(255, 36, 120, 156);
+        private static readonly System.Windows.Media.Brush BrushTextPrimary = CreateBrush(255, 31, 61, 39);
+        private static readonly System.Windows.Media.Brush BrushTextSecondary = CreateBrush(245, 47, 82, 55);
+        private static readonly System.Windows.Media.Brush BrushTextMuted = CreateBrush(225, 63, 102, 71);
+        private static readonly System.Windows.Media.Brush BrushAccent = CreateBrush(255, 46, 125, 79);
         private static readonly System.Windows.Media.Brush BrushCardBg = System.Windows.Media.Brushes.Transparent;
-        private static readonly System.Windows.Media.Brush BrushCardBorder = CreateBrush(64, 74, 64, 62);
-        private static readonly System.Windows.Media.Brush BrushDivider = CreateBrush(52, 74, 64, 62);
-        private static readonly System.Windows.Media.Brush BrushDropBorder = CreateBrush(200, 36, 120, 156);
+        private static readonly System.Windows.Media.Brush BrushCardBorder = CreateBrush(96, 47, 82, 55);
+        private static readonly System.Windows.Media.Brush BrushDivider = CreateBrush(82, 47, 82, 55);
+        private static readonly System.Windows.Media.Brush BrushDropBorder = CreateBrush(215, 46, 125, 79);
         private static readonly System.Windows.Media.Brush BrushInputBg = System.Windows.Media.Brushes.Transparent;
-        private static readonly System.Windows.Media.Brush BrushHoverBg = CreateBrush(28, 47, 41, 40);
-        private static readonly System.Windows.Media.Brush BrushOuterBorder = CreateBrush(76, 74, 64, 62);
+        private static readonly System.Windows.Media.Brush BrushHoverBg = CreateBrush(32, 31, 61, 39);
+        private static readonly System.Windows.Media.Brush BrushOuterBorder = CreateBrush(105, 47, 82, 55);
         private static readonly System.Windows.Media.Brush BrushDueSoon = CreateBrush(255, 184, 98, 18);
         private static readonly System.Windows.Media.Brush BrushDueOverdue = CreateBrush(255, 186, 52, 52);
-        private static readonly System.Windows.Media.Brush BrushDueNormal = CreateBrush(210, 74, 64, 62);
-        private static readonly System.Windows.Media.Brush BrushPopupBg = CreateBrush(247, 250, 245, 236);
+        private static readonly System.Windows.Media.Brush BrushDueNormal = CreateBrush(240, 47, 82, 55);
+        private static readonly System.Windows.Media.Brush BrushPopupBg = CreateBrush(248, 248, 250, 244);
         private static readonly System.Windows.Media.Brush BrushTransparent = System.Windows.Media.Brushes.Transparent;
         private static readonly System.Windows.Media.Effects.DropShadowEffect TextShadow = CreateTextShadow();
 
@@ -126,6 +126,8 @@ namespace DeskTray
             Background = BrushTransparent;
             ShowInTaskbar = false;
             FontFamily = new System.Windows.Media.FontFamily("Microsoft YaHei UI");
+            TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
+            TextOptions.SetTextRenderingMode(this, TextRenderingMode.ClearType);
             MinWidth = 300;
             MinHeight = 400;
             Width = _config.Width;
@@ -276,14 +278,15 @@ namespace DeskTray
 
             TextBlock title = new TextBlock();
             title.Text = "DeskTray";
-            title.FontSize = 13;
-            title.FontWeight = FontWeights.SemiBold;
+            title.FontSize = 14;
+            title.FontWeight = FontWeights.Bold;
             title.Foreground = BrushTextPrimary;
             left.Children.Add(title);
 
             TextBlock hint = new TextBlock();
             hint.Text = "Alt+Q";
-            hint.FontSize = 10;
+            hint.FontSize = 11;
+            hint.FontWeight = FontWeights.Medium;
             hint.Foreground = BrushTextMuted;
             hint.VerticalAlignment = VerticalAlignment.Center;
             hint.Margin = new Thickness(8, 1, 0, 0);
@@ -301,8 +304,9 @@ namespace DeskTray
             right.Children.Add(minusBtn);
 
             _alphaLabel = new TextBlock();
-            _alphaLabel.FontSize = 10;
-            _alphaLabel.Foreground = BrushTextMuted;
+            _alphaLabel.FontSize = 11;
+            _alphaLabel.FontWeight = FontWeights.Medium;
+            _alphaLabel.Foreground = BrushTextSecondary;
             _alphaLabel.VerticalAlignment = VerticalAlignment.Center;
             _alphaLabel.Width = 28;
             _alphaLabel.TextAlignment = TextAlignment.Center;
@@ -384,7 +388,8 @@ namespace DeskTray
             titleRow.Children.Add(title);
 
             _todoCountText = new TextBlock();
-            _todoCountText.FontSize = 11;
+            _todoCountText.FontSize = 11.5;
+            _todoCountText.FontWeight = FontWeights.Medium;
             _todoCountText.Foreground = BrushTextMuted;
             _todoCountText.VerticalAlignment = VerticalAlignment.Center;
             _todoCountText.Margin = new Thickness(6, 0, 0, 0);
@@ -408,7 +413,7 @@ namespace DeskTray
 
             Border inputWrap = new Border();
             inputWrap.Background = BrushInputBg;
-            inputWrap.BorderBrush = CreateBrush(92, 74, 64, 62);
+            inputWrap.BorderBrush = CreateBrush(120, 47, 82, 55);
             inputWrap.BorderThickness = new Thickness(0, 0, 0, 1);
             inputWrap.CornerRadius = new CornerRadius(0);
             inputWrap.Padding = new Thickness(2, 4, 2, 4);
@@ -421,7 +426,8 @@ namespace DeskTray
             Grid textWrap = new Grid();
             TextBlock placeholder = new TextBlock();
             placeholder.Text = "回车添加待办... (可点右侧选截止日期)";
-            placeholder.FontSize = 12;
+            placeholder.FontSize = 13;
+            placeholder.FontWeight = FontWeights.Medium;
             placeholder.Foreground = BrushTextMuted;
             placeholder.IsHitTestVisible = false;
             placeholder.VerticalAlignment = VerticalAlignment.Center;
@@ -431,7 +437,8 @@ namespace DeskTray
             _todoInput.BorderThickness = new Thickness(0);
             _todoInput.Foreground = BrushTextPrimary;
             _todoInput.CaretBrush = BrushTextPrimary;
-            _todoInput.FontSize = 12;
+            _todoInput.FontSize = 13;
+            _todoInput.FontWeight = FontWeights.Medium;
             _todoInput.VerticalContentAlignment = VerticalAlignment.Center;
             _todoInput.TextChanged += delegate
             {
@@ -477,7 +484,7 @@ namespace DeskTray
             inputGrid.Children.Add(textWrap);
 
             _newTodoDateBtn = CreateTextLinkButton("日期", "设置截止日期（也支持末尾输入 @3d 或 @1/15）");
-            _newTodoDateBtn.FontSize = 10.5;
+            _newTodoDateBtn.FontSize = 11.5;
             _newTodoDateBtn.Margin = new Thickness(6, 0, 0, 0);
             _newTodoDateBtn.Click += delegate
             {
@@ -521,7 +528,8 @@ namespace DeskTray
 
             _notesStatusText = new TextBlock();
             _notesStatusText.Text = "已保存";
-            _notesStatusText.FontSize = 10;
+            _notesStatusText.FontSize = 11.5;
+            _notesStatusText.FontWeight = FontWeights.Medium;
             _notesStatusText.Foreground = BrushTextMuted;
             _notesStatusText.VerticalAlignment = VerticalAlignment.Center;
             _notesStatusText.Margin = new Thickness(8, 1, 0, 0);
@@ -550,7 +558,8 @@ namespace DeskTray
             _notesBox.BorderThickness = new Thickness(0);
             _notesBox.Foreground = BrushTextPrimary;
             _notesBox.CaretBrush = BrushTextPrimary;
-            _notesBox.FontSize = 12;
+            _notesBox.FontSize = 13;
+            _notesBox.FontWeight = FontWeights.Medium;
             _notesBox.Padding = new Thickness(2);
             _notesBox.TextChanged += delegate
             {
@@ -599,7 +608,8 @@ namespace DeskTray
             titleRow.Children.Add(CreateSectionTitle("待处理文件"));
 
             _inboxCountText = new TextBlock();
-            _inboxCountText.FontSize = 11;
+            _inboxCountText.FontSize = 11.5;
+            _inboxCountText.FontWeight = FontWeights.Medium;
             _inboxCountText.Foreground = BrushTextMuted;
             _inboxCountText.VerticalAlignment = VerticalAlignment.Center;
             _inboxCountText.Margin = new Thickness(6, 0, 0, 0);
@@ -623,7 +633,8 @@ namespace DeskTray
             _dropModeBadge.ToolTip = "点击切换拖入默认方式（按住 Ctrl 可临时反转）";
 
             _dropModeText = new TextBlock();
-            _dropModeText.FontSize = 10;
+            _dropModeText.FontSize = 11.5;
+            _dropModeText.FontWeight = FontWeights.Medium;
             _dropModeText.Foreground = BrushTextSecondary;
             _dropModeBadge.Child = _dropModeText;
             _dropModeBadge.MouseLeftButtonUp += delegate
@@ -647,6 +658,7 @@ namespace DeskTray
             Grid body = new Grid();
             _inboxEmptyText = new TextBlock();
             _inboxEmptyText.FontSize = 11.5;
+            _inboxEmptyText.FontWeight = FontWeights.Medium;
             _inboxEmptyText.Foreground = BrushTextMuted;
             _inboxEmptyText.TextWrapping = TextWrapping.Wrap;
             _inboxEmptyText.TextAlignment = TextAlignment.Center;
@@ -666,7 +678,8 @@ namespace DeskTray
             grid.Children.Add(body);
 
             _inboxStatusText = new TextBlock();
-            _inboxStatusText.FontSize = 10.5;
+            _inboxStatusText.FontSize = 11.5;
+            _inboxStatusText.FontWeight = FontWeights.Medium;
             _inboxStatusText.Foreground = BrushAccent;
             _inboxStatusText.Margin = new Thickness(0, 4, 0, 0);
             Grid.SetRow(_inboxStatusText, 2);
@@ -802,7 +815,7 @@ namespace DeskTray
 
             Border frame = new Border();
             frame.Background = BrushPopupBg;
-            frame.BorderBrush = CreateBrush(120, 74, 64, 62);
+            frame.BorderBrush = CreateBrush(140, 47, 82, 55);
             frame.BorderThickness = new Thickness(1);
             frame.CornerRadius = new CornerRadius(8);
             frame.Padding = new Thickness(8);
@@ -966,8 +979,8 @@ namespace DeskTray
             checkBox.Height = 14;
             checkBox.CornerRadius = new CornerRadius(3);
             checkBox.BorderThickness = new Thickness(1);
-            checkBox.BorderBrush = item.Done ? BrushAccent : CreateBrush(150, 74, 64, 62);
-            checkBox.Background = item.Done ? CreateBrush(200, 36, 120, 156) : BrushTransparent;
+            checkBox.BorderBrush = item.Done ? BrushAccent : CreateBrush(180, 47, 82, 55);
+            checkBox.Background = item.Done ? CreateBrush(225, 46, 125, 79) : BrushTransparent;
             checkBox.Margin = new Thickness(0, 1, 8, 0);
             checkBox.VerticalAlignment = VerticalAlignment.Center;
             checkBox.Cursor = Cursors.Hand;
@@ -994,7 +1007,8 @@ namespace DeskTray
             {
                 TextBox editBox = new TextBox();
                 editBox.Text = item.Text;
-                editBox.FontSize = 12;
+                editBox.FontSize = 13;
+                editBox.FontWeight = FontWeights.Medium;
                 editBox.Foreground = BrushTextPrimary;
                 editBox.CaretBrush = BrushTextPrimary;
                 editBox.Background = BrushInputBg;
@@ -1046,7 +1060,8 @@ namespace DeskTray
             {
                 TextBlock txt = new TextBlock();
                 txt.Text = item.Text;
-                txt.FontSize = 12;
+                txt.FontSize = 13;
+                txt.FontWeight = FontWeights.Medium;
                 txt.TextWrapping = TextWrapping.Wrap;
                 txt.VerticalAlignment = VerticalAlignment.Center;
                 txt.Foreground = item.Done ? BrushTextMuted : BrushTextPrimary;
@@ -1076,7 +1091,7 @@ namespace DeskTray
                 int diff = (dueDt.Date - DateTime.Today).Days;
                 string badgeText;
                 System.Windows.Media.Brush badgeBrush;
-                FontWeight badgeWeight = FontWeights.Normal;
+                FontWeight badgeWeight = FontWeights.Medium;
 
                 if (diff > 1)
                 {
@@ -1087,19 +1102,19 @@ namespace DeskTray
                 {
                     badgeText = "剩 1 天";
                     badgeBrush = item.Done ? BrushTextMuted : BrushDueSoon;
-                    badgeWeight = FontWeights.SemiBold;
+                    badgeWeight = FontWeights.Bold;
                 }
                 else if (diff == 0)
                 {
                     badgeText = "今天截止";
                     badgeBrush = item.Done ? BrushTextMuted : BrushDueSoon;
-                    badgeWeight = FontWeights.SemiBold;
+                    badgeWeight = FontWeights.Bold;
                 }
                 else
                 {
                     badgeText = string.Format("超期 {0} 天", -diff);
                     badgeBrush = item.Done ? BrushTextMuted : BrushDueOverdue;
-                    badgeWeight = FontWeights.SemiBold;
+                    badgeWeight = FontWeights.Bold;
                 }
 
                 Border dueBadge = new Border();
@@ -1112,7 +1127,7 @@ namespace DeskTray
 
                 TextBlock dueTxt = new TextBlock();
                 dueTxt.Text = badgeText;
-                dueTxt.FontSize = 10.5;
+                dueTxt.FontSize = 11.5;
                 dueTxt.FontWeight = badgeWeight;
                 dueTxt.Foreground = badgeBrush;
                 dueBadge.Child = dueTxt;
@@ -1230,7 +1245,8 @@ namespace DeskTray
 
             TextBlock nameTxt = new TextBlock();
             nameTxt.Text = entry.Name;
-            nameTxt.FontSize = 12;
+            nameTxt.FontSize = 13;
+            nameTxt.FontWeight = FontWeights.Medium;
             nameTxt.Foreground = BrushTextPrimary;
             nameTxt.TextTrimming = TextTrimming.CharacterEllipsis;
             nameTxt.VerticalAlignment = VerticalAlignment.Center;
@@ -1239,7 +1255,8 @@ namespace DeskTray
 
             TextBlock sizeTxt = new TextBlock();
             sizeTxt.Text = entry.SizeText;
-            sizeTxt.FontSize = 10;
+            sizeTxt.FontSize = 11.5;
+            sizeTxt.FontWeight = FontWeights.Medium;
             sizeTxt.Foreground = BrushTextMuted;
             sizeTxt.Margin = new Thickness(8, 0, 0, 0);
             sizeTxt.VerticalAlignment = VerticalAlignment.Center;
@@ -1508,7 +1525,7 @@ namespace DeskTray
 
         private void UpdateModeVisuals()
         {
-            _modeDot.Fill = _isTopmost ? BrushAccent : CreateBrush(150, 74, 64, 62);
+            _modeDot.Fill = _isTopmost ? BrushAccent : CreateBrush(190, 47, 82, 55);
             _pinBtn.Foreground = _isTopmost ? BrushAccent : BrushTextSecondary;
             _lockBtn.Foreground = _config.IsLocked ? BrushAccent : BrushTextSecondary;
         }
@@ -1649,8 +1666,8 @@ namespace DeskTray
         {
             TextBlock tb = new TextBlock();
             tb.Text = text;
-            tb.FontSize = 12.5;
-            tb.FontWeight = FontWeights.SemiBold;
+            tb.FontSize = 13.5;
+            tb.FontWeight = FontWeights.Bold;
             tb.Foreground = BrushTextPrimary;
             return tb;
         }
@@ -1659,9 +1676,10 @@ namespace DeskTray
         {
             Button btn = new Button();
             btn.Content = glyph;
-            btn.Width = 22;
-            btn.Height = 22;
-            btn.FontSize = 11;
+            btn.Width = 24;
+            btn.Height = 24;
+            btn.FontSize = 12;
+            btn.FontWeight = FontWeights.SemiBold;
             btn.Foreground = BrushTextSecondary;
             btn.Background = BrushTransparent;
             btn.BorderThickness = new Thickness(0);
@@ -1675,8 +1693,9 @@ namespace DeskTray
         {
             Button btn = new Button();
             btn.Content = text;
-            btn.FontSize = 10.5;
-            btn.Foreground = BrushTextMuted;
+            btn.FontSize = 11.5;
+            btn.FontWeight = FontWeights.Medium;
+            btn.Foreground = BrushTextSecondary;
             btn.Background = BrushTransparent;
             btn.BorderThickness = new Thickness(0);
             btn.Padding = new Thickness(5, 1, 5, 1);
@@ -1763,10 +1782,10 @@ namespace DeskTray
         private static System.Windows.Media.Effects.DropShadowEffect CreateTextShadow()
         {
             System.Windows.Media.Effects.DropShadowEffect fx = new System.Windows.Media.Effects.DropShadowEffect();
-            fx.Color = System.Windows.Media.Color.FromRgb(255, 252, 245);
-            fx.BlurRadius = 3;
+            fx.Color = System.Windows.Media.Color.FromRgb(255, 253, 245);
+            fx.BlurRadius = 4;
             fx.ShadowDepth = 0;
-            fx.Opacity = 0.65;
+            fx.Opacity = 0.85;
             fx.Freeze();
             return fx;
         }
