@@ -7,6 +7,7 @@ using System.Runtime.Serialization.Json;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Microsoft.VisualBasic.FileIO;
 
 namespace JustFrame.DeskTray
@@ -217,6 +218,8 @@ namespace JustFrame.DeskTray
         public string SizeText;
         public string ModifiedText;
         public ImageSource Icon;
+        public bool IsImage;
+        public ImageSource Thumbnail;
     }
 
     /* 管理程序同级 data\ 目录下的配置、待办、笔记与真实 Inbox 文件夹 */
@@ -296,13 +299,74 @@ namespace JustFrame.DeskTray
             File.WriteAllText(NotesPath, text != null ? text : string.Empty, new UTF8Encoding(false));
         }
 
+        private static readonly string[] ImageExtensions = new string[]
+        {
+            ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp", ".tif", ".tiff"
+        };
+
+        private const long MaxPreviewImageBytes = 20L * 1024L * 1024L;
+
+        public static bool IsImageExtension(string path)
+        {
+            if (string.IsNullOrEmpty(path))
+            {
+                return false;
+            }
+            string ext = Path.GetExtension(path);
+            if (string.IsNullOrEmpty(ext))
+            {
+                return false;
+            }
+            foreach (string candidate in ImageExtensions)
+            {
+                if (string.Equals(ext, candidate, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /* 从内存字节解码缩略图并冻结，避免占用 data\inbox 内的文件句柄 */
+        public static ImageSource TryLoadImageThumbnail(string path, int decodeWidth)
+        {
+            try
+            {
+                FileInfo fi = new FileInfo(path);
+                if (!fi.Exists || fi.Length <= 0 || fi.Length > MaxPreviewImageBytes)
+                {
+                    return null;
+                }
+                byte[] bytes = File.ReadAllBytes(fi.FullName);
+                using (MemoryStream ms = new MemoryStream(bytes))
+                {
+                    BitmapImage bmp = new BitmapImage();
+                    bmp.BeginInit();
+                    bmp.CacheOption = BitmapCacheOption.OnLoad;
+                    bmp.DecodePixelWidth = decodeWidth;
+                    bmp.StreamSource = ms;
+                    bmp.EndInit();
+                    bmp.Freeze();
+                    return bmp;
+                }
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
         public List<InboxEntry> LoadInboxEntries()
         {
             Directory.CreateDirectory(InboxDir);
             List<InboxEntry> list = new List<InboxEntry>();
 
             string[] dirs = Directory.GetDirectories(InboxDir);
-            Array.Sort(dirs, StringComparer.OrdinalIgnoreCase);
+            Array.Sort(dirs, delegate (string a, string b)
+            {
+                int cmp = Directory.GetLastWriteTimeUtc(b).CompareTo(Directory.GetLastWriteTimeUtc(a));
+                return cmp != 0 ? cmp : string.Compare(a, b, StringComparison.OrdinalIgnoreCase);
+            });
             foreach (string d in dirs)
             {
                 DirectoryInfo di = new DirectoryInfo(d);
@@ -321,7 +385,11 @@ namespace JustFrame.DeskTray
             }
 
             string[] files = Directory.GetFiles(InboxDir);
-            Array.Sort(files, StringComparer.OrdinalIgnoreCase);
+            Array.Sort(files, delegate (string a, string b)
+            {
+                int cmp = File.GetLastWriteTimeUtc(b).CompareTo(File.GetLastWriteTimeUtc(a));
+                return cmp != 0 ? cmp : string.Compare(a, b, StringComparison.OrdinalIgnoreCase);
+            });
             foreach (string f in files)
             {
                 FileInfo fi = new FileInfo(f);
@@ -336,10 +404,79 @@ namespace JustFrame.DeskTray
                 entry.SizeText = FormatSize(fi.Length);
                 entry.ModifiedText = fi.LastWriteTime.ToString("MM-dd HH:mm");
                 entry.Icon = NativeMethods.GetShellIcon(fi.FullName, false);
+                entry.IsImage = IsImageExtension(fi.FullName);
+                if (entry.IsImage)
+                {
+                    entry.Thumbnail = TryLoadImageThumbnail(fi.FullName, 64);
+                }
                 list.Add(entry);
             }
 
             return list;
+        }
+
+        public string SavePngBytesToInbox(byte[] pngBytes)
+        {
+            Directory.CreateDirectory(InboxDir);
+            string fileName = string.Format("图片_{0}.png", DateTime.Now.ToString("yyyyMMdd_HHmmss"));
+            string target = ResolveUniquePath(InboxDir, fileName, false);
+            File.WriteAllBytes(target, pngBytes);
+            return target;
+        }
+
+        public string SaveClipboardTextToInbox(string text)
+        {
+            Directory.CreateDirectory(InboxDir);
+            string stem = ExtractSafeStemFromText(text);
+            string fileName = !string.IsNullOrEmpty(stem)
+                ? stem + ".txt"
+                : string.Format("剪贴板_{0}.txt", DateTime.Now.ToString("yyyyMMdd_HHmmss"));
+            string target = ResolveUniquePath(InboxDir, fileName, false);
+            File.WriteAllText(target, text, new UTF8Encoding(false));
+            return target;
+        }
+
+        private static string ExtractSafeStemFromText(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return string.Empty;
+            }
+            string[] lines = text.Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            char[] invalid = Path.GetInvalidFileNameChars();
+            foreach (string rawLine in lines)
+            {
+                StringBuilder sb = new StringBuilder();
+                bool prevSpace = false;
+                foreach (char ch in rawLine.Trim())
+                {
+                    if (char.IsControl(ch) || Array.IndexOf(invalid, ch) >= 0)
+                    {
+                        continue;
+                    }
+                    if (char.IsWhiteSpace(ch))
+                    {
+                        if (!prevSpace && sb.Length > 0)
+                        {
+                            sb.Append(' ');
+                            prevSpace = true;
+                        }
+                        continue;
+                    }
+                    sb.Append(ch);
+                    prevSpace = false;
+                    if (sb.Length >= 24)
+                    {
+                        break;
+                    }
+                }
+                string candidate = sb.ToString().Trim().TrimEnd('.');
+                if (!string.IsNullOrEmpty(candidate))
+                {
+                    return candidate;
+                }
+            }
+            return string.Empty;
         }
 
         public bool IsDirectlyInInbox(string path)

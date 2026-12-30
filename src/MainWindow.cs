@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Specialized;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -10,6 +11,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Shell;
 using System.Windows.Threading;
@@ -741,6 +743,15 @@ namespace JustFrame.DeskTray
         {
             _inboxCard = CreateSectionCard();
             _inboxCard.AllowDrop = true;
+            _inboxCard.Focusable = true;
+            _inboxCard.FocusVisualStyle = null;
+            _inboxCard.PreviewMouseLeftButtonDown += delegate
+            {
+                if (!_inboxCard.IsKeyboardFocusWithin)
+                {
+                    _inboxCard.Focus();
+                }
+            };
             _inboxCard.DragEnter += OnInboxDragOver;
             _inboxCard.DragOver += OnInboxDragOver;
             _inboxCard.DragLeave += delegate
@@ -749,6 +760,18 @@ namespace JustFrame.DeskTray
                 _inboxCard.BorderBrush = BrushTransparent;
             };
             _inboxCard.Drop += OnInboxDrop;
+
+            ContextMenu cardMenu = new ContextMenu();
+            MenuItem pasteCardMi = new MenuItem();
+            pasteCardMi.Header = "粘贴到待处理文件 (Ctrl+V)";
+            pasteCardMi.Click += delegate { PasteToInbox(true); };
+            cardMenu.Items.Add(pasteCardMi);
+
+            MenuItem openCardDirMi = new MenuItem();
+            openCardDirMi.Header = "打开 inbox 目录";
+            openCardDirMi.Click += delegate { OpenPath(_store.InboxDir); };
+            cardMenu.Items.Add(openCardDirMi);
+            _inboxCard.ContextMenu = cardMenu;
 
             Grid grid = new Grid();
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -782,6 +805,11 @@ namespace JustFrame.DeskTray
             StackPanel actions = new StackPanel();
             actions.Orientation = Orientation.Horizontal;
             actions.VerticalAlignment = VerticalAlignment.Center;
+
+            Button pasteBtn = CreateTextLinkButton("粘贴", "粘贴剪贴板中的文件、图片或文本 (Ctrl+V)");
+            pasteBtn.Margin = new Thickness(0, 0, 2, 0);
+            pasteBtn.Click += delegate { PasteToInbox(true); };
+            actions.Children.Add(pasteBtn);
 
             _dropModeBadge = new Border();
             _dropModeBadge.CornerRadius = new CornerRadius(7);
@@ -1507,6 +1535,41 @@ namespace JustFrame.DeskTray
             row.Margin = new Thickness(0, 3, 0, 3);
             row.Cursor = Cursors.Hand;
             row.ToolTip = entry.FullPath;
+            if (entry.IsImage)
+            {
+                bool previewLoaded = false;
+                row.ToolTipOpening += delegate
+                {
+                    if (previewLoaded)
+                    {
+                        return;
+                    }
+                    previewLoaded = true;
+                    ImageSource preview = DataStore.TryLoadImageThumbnail(entry.FullPath, 260);
+                    if (preview == null)
+                    {
+                        return;
+                    }
+                    StackPanel tipPanel = new StackPanel();
+                    System.Windows.Controls.Image tipImg = new System.Windows.Controls.Image();
+                    tipImg.Source = preview;
+                    tipImg.MaxWidth = 240;
+                    tipImg.MaxHeight = 180;
+                    tipImg.Stretch = Stretch.Uniform;
+                    RenderOptions.SetBitmapScalingMode(tipImg, BitmapScalingMode.HighQuality);
+                    tipPanel.Children.Add(tipImg);
+
+                    TextBlock tipCaption = new TextBlock();
+                    tipCaption.Text = string.Format("{0} · {1}", entry.Name, entry.SizeText);
+                    tipCaption.FontSize = 11;
+                    tipCaption.Foreground = BrushTextSecondary;
+                    tipCaption.Margin = new Thickness(0, 4, 0, 0);
+                    tipCaption.TextTrimming = TextTrimming.CharacterEllipsis;
+                    tipCaption.MaxWidth = 240;
+                    tipPanel.Children.Add(tipCaption);
+                    row.ToolTip = tipPanel;
+                };
+            }
             row.MouseEnter += delegate { row.Background = BrushGlassChipHover; };
             row.MouseLeave += delegate { row.Background = BrushGlassChip; };
             row.MouseLeftButtonDown += delegate (object s, MouseButtonEventArgs e)
@@ -1522,14 +1585,37 @@ namespace JustFrame.DeskTray
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            System.Windows.Controls.Image iconImg = new System.Windows.Controls.Image();
-            iconImg.Width = 16;
-            iconImg.Height = 16;
-            iconImg.Source = entry.Icon;
-            iconImg.Margin = new Thickness(0, 0, 7, 0);
-            iconImg.VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetColumn(iconImg, 0);
-            grid.Children.Add(iconImg);
+            if (entry.IsImage && entry.Thumbnail != null)
+            {
+                Border thumbWrap = new Border();
+                thumbWrap.Width = 26;
+                thumbWrap.Height = 26;
+                thumbWrap.CornerRadius = new CornerRadius(5);
+                thumbWrap.ClipToBounds = true;
+                thumbWrap.Margin = new Thickness(0, 0, 8, 0);
+                thumbWrap.VerticalAlignment = VerticalAlignment.Center;
+                thumbWrap.BorderThickness = new Thickness(0.8);
+                thumbWrap.BorderBrush = BrushCardBorder;
+
+                System.Windows.Controls.Image thumbImg = new System.Windows.Controls.Image();
+                thumbImg.Source = entry.Thumbnail;
+                thumbImg.Stretch = Stretch.UniformToFill;
+                RenderOptions.SetBitmapScalingMode(thumbImg, BitmapScalingMode.HighQuality);
+                thumbWrap.Child = thumbImg;
+                Grid.SetColumn(thumbWrap, 0);
+                grid.Children.Add(thumbWrap);
+            }
+            else
+            {
+                System.Windows.Controls.Image iconImg = new System.Windows.Controls.Image();
+                iconImg.Width = 16;
+                iconImg.Height = 16;
+                iconImg.Source = entry.Icon;
+                iconImg.Margin = new Thickness(0, 0, 7, 0);
+                iconImg.VerticalAlignment = VerticalAlignment.Center;
+                Grid.SetColumn(iconImg, 0);
+                grid.Children.Add(iconImg);
+            }
 
             TextBlock nameTxt = new TextBlock();
             nameTxt.Text = entry.Name;
@@ -1556,6 +1642,51 @@ namespace JustFrame.DeskTray
             openMi.Header = "打开";
             openMi.Click += delegate { OpenPath(entry.FullPath); };
             menu.Items.Add(openMi);
+
+            MenuItem copyFileMi = new MenuItem();
+            copyFileMi.Header = "复制文件";
+            copyFileMi.Click += delegate
+            {
+                try
+                {
+                    StringCollection files = new StringCollection();
+                    files.Add(entry.FullPath);
+                    Clipboard.SetFileDropList(files);
+                    ShowInboxStatus("已复制文件");
+                }
+                catch (Exception ex)
+                {
+                    _store.LogError(ex);
+                    ShowInboxStatus("复制失败: " + ex.Message);
+                }
+            };
+            menu.Items.Add(copyFileMi);
+
+            if (entry.IsImage)
+            {
+                MenuItem copyImgMi = new MenuItem();
+                copyImgMi.Header = "复制图片内容";
+                copyImgMi.Click += delegate
+                {
+                    try
+                    {
+                        byte[] imgBytes = File.ReadAllBytes(entry.FullPath);
+                        using (MemoryStream ms = new MemoryStream(imgBytes))
+                        using (System.Drawing.Image raw = System.Drawing.Image.FromStream(ms))
+                        using (System.Drawing.Bitmap bmp = new System.Drawing.Bitmap(raw))
+                        {
+                            Forms.Clipboard.SetImage(bmp);
+                        }
+                        ShowInboxStatus("已复制图片内容");
+                    }
+                    catch (Exception ex)
+                    {
+                        _store.LogError(ex);
+                        ShowInboxStatus("复制图片失败: " + ex.Message);
+                    }
+                };
+                menu.Items.Add(copyImgMi);
+            }
 
             MenuItem revealMi = new MenuItem();
             revealMi.Header = "在资源管理器中显示";
@@ -1661,6 +1792,136 @@ namespace JustFrame.DeskTray
             }
         }
 
+        private void PasteToInbox(bool allowText)
+        {
+            try
+            {
+                if (Clipboard.ContainsFileDropList())
+                {
+                    StringCollection files = Clipboard.GetFileDropList();
+                    int okCount = 0;
+                    int failCount = 0;
+                    foreach (string p in files)
+                    {
+                        try
+                        {
+                            string copiedTo = _store.TransferIntoInbox(p, false);
+                            if (copiedTo != null)
+                            {
+                                okCount++;
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            failCount++;
+                            _store.LogError(ex);
+                        }
+                    }
+
+                    RefreshInboxList();
+                    if (failCount > 0)
+                    {
+                        ShowInboxStatus(string.Format("已粘贴 {0} 项，失败 {1} 项", okCount, failCount));
+                    }
+                    else if (okCount > 0)
+                    {
+                        ShowInboxStatus(string.Format("已粘贴 {0} 项到 inbox", okCount));
+                    }
+                    return;
+                }
+
+                byte[] pngBytes = TryExtractClipboardPngBytes();
+                if (pngBytes != null && pngBytes.Length > 8)
+                {
+                    string savedImg = _store.SavePngBytesToInbox(pngBytes);
+                    RefreshInboxList();
+                    ShowInboxStatus("已粘贴图片: " + System.IO.Path.GetFileName(savedImg));
+                    return;
+                }
+
+                if (allowText && Clipboard.ContainsText())
+                {
+                    string text = Clipboard.GetText();
+                    if (!string.IsNullOrWhiteSpace(text))
+                    {
+                        string savedDoc = _store.SaveClipboardTextToInbox(text);
+                        RefreshInboxList();
+                        ShowInboxStatus("已粘贴文档: " + System.IO.Path.GetFileName(savedDoc));
+                        return;
+                    }
+                }
+
+                ShowInboxStatus(allowText ? "剪贴板无可粘贴的文件、图片或文本" : "剪贴板无可粘贴的文件或图片");
+            }
+            catch (Exception ex)
+            {
+                _store.LogError(ex);
+                ShowInboxStatus("读取剪贴板失败，请重试");
+            }
+        }
+
+        /* 按 PNG 流 -> GDI+ -> WPF 顺序提取图像，避开 .NET 4.8 WPF 剪贴板透明通道变黑问题 */
+        private static byte[] TryExtractClipboardPngBytes()
+        {
+            if (Clipboard.ContainsData("PNG"))
+            {
+                Stream pngStream = Clipboard.GetData("PNG") as Stream;
+                if (pngStream != null)
+                {
+                    byte[] raw = ReadAllBytes(pngStream);
+                    if (raw != null && raw.Length > 8)
+                    {
+                        return raw;
+                    }
+                }
+            }
+
+            if (Forms.Clipboard.ContainsImage())
+            {
+                using (System.Drawing.Image img = Forms.Clipboard.GetImage())
+                {
+                    if (img != null)
+                    {
+                        using (MemoryStream ms = new MemoryStream())
+                        {
+                            img.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
+                            return ms.ToArray();
+                        }
+                    }
+                }
+            }
+
+            if (Clipboard.ContainsImage())
+            {
+                BitmapSource src = Clipboard.GetImage();
+                if (src != null)
+                {
+                    PngBitmapEncoder encoder = new PngBitmapEncoder();
+                    encoder.Frames.Add(BitmapFrame.Create(src));
+                    using (MemoryStream ms = new MemoryStream())
+                    {
+                        encoder.Save(ms);
+                        return ms.ToArray();
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        private static byte[] ReadAllBytes(Stream stream)
+        {
+            using (MemoryStream ms = new MemoryStream())
+            {
+                if (stream.CanSeek)
+                {
+                    stream.Position = 0;
+                }
+                stream.CopyTo(ms);
+                return ms.ToArray();
+            }
+        }
+
         private void ShowInboxStatus(string msg)
         {
             _inboxStatusText.Text = msg;
@@ -1673,8 +1934,8 @@ namespace JustFrame.DeskTray
             bool isMove = _config.DropMode == "move";
             _dropModeText.Text = isMove ? "移动" : "复制";
             _inboxEmptyText.Text = isMove
-                ? "拖入文件或文件夹到此\n默认移动至 inbox，按住 Ctrl 复制"
-                : "拖入文件或文件夹到此\n默认复制至 inbox，按住 Ctrl 移动";
+                ? "拖入文件到此，或点「粘贴」/ Ctrl+V\n支持轻量文档、截图与图片（默认移动，按住 Ctrl 复制）"
+                : "拖入文件到此，或点「粘贴」/ Ctrl+V\n支持轻量文档、截图与图片（默认复制，按住 Ctrl 移动）";
         }
 
         private void OnSourceInitialized(object sender, EventArgs e)
@@ -1816,6 +2077,33 @@ namespace JustFrame.DeskTray
             if (e.Key == Key.Escape && _isTopmost && _editingTodoId == null)
             {
                 SetTopmostMode(false);
+                e.Handled = true;
+                return;
+            }
+
+            if (e.Key == Key.V && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+            {
+                if (Keyboard.FocusedElement is TextBox)
+                {
+                    try
+                    {
+                        bool hasRichItem = Clipboard.ContainsFileDropList()
+                            || Clipboard.ContainsData("PNG")
+                            || Forms.Clipboard.ContainsImage()
+                            || Clipboard.ContainsImage();
+                        if (hasRichItem && !Clipboard.ContainsText())
+                        {
+                            PasteToInbox(false);
+                            e.Handled = true;
+                        }
+                    }
+                    catch
+                    {
+                    }
+                    return;
+                }
+
+                PasteToInbox(true);
                 e.Handled = true;
             }
         }
