@@ -1075,7 +1075,7 @@ namespace DeskTray
         {
             if (_datePopupFrame != null)
             {
-                byte a = (byte)Math.Max(155, Math.Min(230, _config.TintAlpha + 110));
+                byte a = (byte)Math.Max(115, Math.Min(215, _config.TintAlpha + 85));
                 _datePopupFrame.Background = CreateBrush(a, (byte)_config.BaseR, (byte)_config.BaseG, (byte)_config.BaseB);
             }
         }
