@@ -1,12 +1,14 @@
 /* 应用壳网络优先缓存，同步 API 始终直连 */
-const CACHE_NAME = "justframe-shell-v1";
+const CACHE_NAME = "justframe-shell-v2";
 const SHELL_ASSETS = [
   "/",
   "/index.html",
   "/style.css",
   "/app.js",
   "/manifest.webmanifest",
-  "/icon.svg"
+  "/icon.svg",
+  "/icon-192.png",
+  "/icon-512.png"
 ];
 
 self.addEventListener("install", (event) => {

@@ -22,7 +22,8 @@
     inbox: [],
     noteDirty: false,
     noteTimer: null,
-    thumbUrls: new Map()
+    thumbUrls: new Map(),
+    deferredInstall: null
   };
 
   const el = (id) => document.getElementById(id);
@@ -595,6 +596,29 @@
 
     el("syncBtn").addEventListener("click", () => pullState(false));
     el("settingsBtn").addEventListener("click", () => openTokenModal(""));
+
+    el("installBtn").addEventListener("click", async () => {
+      if (!state.deferredInstall) return;
+      state.deferredInstall.prompt();
+      const choice = await state.deferredInstall.userChoice.catch(() => null);
+      state.deferredInstall = null;
+      el("installBtn").classList.add("hidden");
+      if (choice && choice.outcome === "accepted") {
+        showToast("正在安装到桌面");
+      }
+    });
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      state.deferredInstall = e;
+      el("installBtn").classList.remove("hidden");
+    });
+
+    window.addEventListener("appinstalled", () => {
+      state.deferredInstall = null;
+      el("installBtn").classList.add("hidden");
+      showToast("已安装到桌面");
+    });
 
     el("todoAddForm").addEventListener("submit", (e) => {
       e.preventDefault();
