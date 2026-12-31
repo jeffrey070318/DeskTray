@@ -82,7 +82,7 @@ namespace JustFrame.DeskTray
         {
             Left = -1;
             Top = -1;
-            Width = 760;
+            Width = 680;
             Height = 560;
             TintAlpha = 28;
             BaseR = 253;
@@ -93,8 +93,8 @@ namespace JustFrame.DeskTray
             TodoRowRatio = 1.2;
             NotesRowRatio = 1.0;
             InboxRowRatio = 1.1;
-            LeftColRatio = 0.68;
-            RightColRatio = 1.32;
+            LeftColRatio = 0.76;
+            RightColRatio = 1.24;
             TodoDdlRowRatio = 1.45;
             TodoAnytimeRowRatio = 1.0;
             ActiveNoteTab = DataStore.NoteTabs[0];
@@ -105,7 +105,7 @@ namespace JustFrame.DeskTray
 
         public void Normalize()
         {
-            if (Width < 520) Width = 760;
+            if (Width < 520) Width = 680;
             if (Height < 360) Height = 560;
             if (TintAlpha < 0 || TintAlpha > 216) TintAlpha = 28;
             if (BaseR < 0 || BaseR > 255) BaseR = 253;
@@ -115,8 +115,8 @@ namespace JustFrame.DeskTray
             if (TodoRowRatio < 0.2) TodoRowRatio = 1.2;
             if (NotesRowRatio < 0.2) NotesRowRatio = 1.0;
             if (InboxRowRatio < 0.2) InboxRowRatio = 1.1;
-            if (LeftColRatio < 0.2) LeftColRatio = 0.68;
-            if (RightColRatio < 0.2) RightColRatio = 1.32;
+            if (LeftColRatio < 0.2) LeftColRatio = 0.76;
+            if (RightColRatio < 0.2) RightColRatio = 1.24;
             if (TodoDdlRowRatio < 0.2) TodoDdlRowRatio = 1.45;
             if (TodoAnytimeRowRatio < 0.2) TodoAnytimeRowRatio = 1.0;
             ActiveNoteTab = DataStore.NormalizeNoteTab(ActiveNoteTab);
