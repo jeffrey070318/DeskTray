@@ -8,3 +8,7 @@ obj/
 cloud/node_modules/
 cloud/.wrangler/
 cloud/.dev.vars
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties

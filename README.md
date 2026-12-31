@@ -61,3 +61,11 @@ npx wrangler d1 execute justframe-tray-db --remote --file=./schema.sql
 npx wrangler secret put SYNC_TOKEN
 npx wrangler deploy
 ```
+
+## 安卓桌面小组件（APK）
+
+`android/` 提供极简原生 Android 客户端与液态玻璃桌面待办卡片（`4×3` 可缩放、可调透明度、支持卡片内直接勾选完成 `DDL` / `RightNow` 待办，点击标题打开内嵌 `tray.justframe.dev` 主界面）。
+
+- GitHub Actions（`.github/workflows/android-apk.yml`）在每次 `android/` 变更时自动云端构建并更新 Release `android-latest` 中的 `JustFrame-Android.apk`：
+  `https://github.com/jeffrey070318/JustFrame-DeskTray/releases/tag/android-latest`
+- 安装后长按桌面添加「JustFrame 待办卡片」，填入 `SYNC_TOKEN` 并调节底板不透明度即可使用。

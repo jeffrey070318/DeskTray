@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="jf_ink_primary">#112A18</color>
+    <color name="jf_ink_secondary">#1E4028</color>
+    <color name="jf_ink_muted">#3E6148</color>
+    <color name="jf_accent">#1C703E</color>
+    <color name="jf_due_soon">#B25C0E</color>
+    <color name="jf_due_over">#B63030</color>
+    <color name="jf_page_bg">#EEF2EA</color>
+    <color name="jf_white">#FFFFFF</color>
+</resources>

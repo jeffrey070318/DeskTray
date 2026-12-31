@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">JustFrame</string>
+    <string name="widget_name">JustFrame 待办卡片</string>
+    <string name="widget_desc">液态玻璃透明桌面卡片，展示 DDL 与 RightNow 待办并支持直接勾选</string>
+</resources>
