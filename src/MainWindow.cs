@@ -34,6 +34,13 @@ namespace JustFrame.DeskTray
         private bool _isTopmost;
         private bool _isExiting;
         private bool _suppressNoteSave;
+        private bool _suppressInboxSync;
+
+        private SyncClient _syncClient;
+        private DispatcherTimer _syncTimer;
+        private DispatcherTimer _syncDebounceTimer;
+        private Button _syncStatusBtn;
+        private DateTime _lastSyncTime = DateTime.MinValue;
 
         private Forms.NotifyIcon _trayIcon;
         private FileSystemWatcher _inboxWatcher;
@@ -137,6 +144,7 @@ namespace JustFrame.DeskTray
             _store = store;
             _config = _store.LoadConfig();
             _todos = _store.LoadTodos();
+            _syncClient = new SyncClient(_store);
 
             InitWindowProperties();
             InstallSlimScrollBarStyle();
@@ -196,6 +204,10 @@ namespace JustFrame.DeskTray
             {
                 _inboxRefreshTimer.Stop();
                 RefreshInboxList();
+                if (!_suppressInboxSync)
+                {
+                    ScheduleSync();
+                }
             };
 
             _notesSaveTimer = new DispatcherTimer();
@@ -225,6 +237,18 @@ namespace JustFrame.DeskTray
             _clockTimer = new DispatcherTimer();
             _clockTimer.Interval = TimeSpan.FromMilliseconds(500);
             _clockTimer.Tick += delegate { UpdateClockText(); };
+
+            _syncDebounceTimer = new DispatcherTimer();
+            _syncDebounceTimer.Interval = TimeSpan.FromMilliseconds(1500);
+            _syncDebounceTimer.Tick += delegate
+            {
+                _syncDebounceTimer.Stop();
+                TriggerCloudSync();
+            };
+
+            _syncTimer = new DispatcherTimer();
+            _syncTimer.Interval = TimeSpan.FromSeconds(30);
+            _syncTimer.Tick += delegate { TriggerCloudSync(); };
         }
 
         private void BuildUi()
@@ -425,6 +449,7 @@ namespace JustFrame.DeskTray
             Grid row = new Grid();
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
             _clockDateText = new TextBlock();
             _clockDateText.FontSize = 12;
@@ -434,6 +459,19 @@ namespace JustFrame.DeskTray
             Grid.SetColumn(_clockDateText, 0);
             row.Children.Add(_clockDateText);
 
+            _syncStatusBtn = CreateTextLinkButton("未同步", "点击立即同步至云端");
+            _syncStatusBtn.FontSize = 10.5;
+            _syncStatusBtn.Padding = new Thickness(6, 1, 6, 1);
+            _syncStatusBtn.Margin = new Thickness(0, 0, 8, 0);
+            _syncStatusBtn.Background = BrushMicroPillBg;
+            _syncStatusBtn.Template = CreateFlatButtonTemplate(new CornerRadius(6));
+            _syncStatusBtn.Visibility = _config.SyncEnabled && !string.IsNullOrEmpty(_config.SyncToken)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            _syncStatusBtn.Click += delegate { TriggerCloudSync(); };
+            Grid.SetColumn(_syncStatusBtn, 1);
+            row.Children.Add(_syncStatusBtn);
+
             _clockTimeText = new TextBlock();
             _clockTimeText.FontSize = 13;
             _clockTimeText.FontWeight = FontWeights.Normal;
@@ -442,7 +480,7 @@ namespace JustFrame.DeskTray
             _clockTimeText.VerticalAlignment = VerticalAlignment.Center;
             _clockTimeText.HorizontalAlignment = HorizontalAlignment.Right;
             System.Windows.Documents.Typography.SetNumeralAlignment(_clockTimeText, FontNumeralAlignment.Tabular);
-            Grid.SetColumn(_clockTimeText, 1);
+            Grid.SetColumn(_clockTimeText, 2);
             row.Children.Add(_clockTimeText);
 
             pill.Child = row;
@@ -588,9 +626,22 @@ namespace JustFrame.DeskTray
             Button clearBtn = CreateTextLinkButton("清已完成", "删除所有已勾选的待办");
             clearBtn.Click += delegate
             {
-                _todos.RemoveAll(delegate (TodoItem t) { return t.Done; });
-                _store.SaveTodos(_todos);
-                RefreshTodoList();
+                bool any = false;
+                foreach (TodoItem t in _todos)
+                {
+                    if (t.Done && !t.Deleted)
+                    {
+                        t.Deleted = true;
+                        t.Touch();
+                        any = true;
+                    }
+                }
+                if (any)
+                {
+                    _store.SaveTodos(_todos);
+                    RefreshTodoList();
+                    ScheduleSync();
+                }
             };
             Border clearPill = CreateLiquidGlassBox(new CornerRadius(11), new Thickness(4, 2, 4, 2), BrushGlassPill, false);
             clearPill.Child = clearBtn;
@@ -657,6 +708,7 @@ namespace JustFrame.DeskTray
                         _pendingDueDate = null;
                         UpdatePendingDateButton();
                         RefreshTodoList();
+                        ScheduleSync();
                         if (string.IsNullOrEmpty(dueDate) && _todoAnytimeScroller != null)
                         {
                             _todoAnytimeScroller.ScrollToTop();
@@ -1129,6 +1181,17 @@ namespace JustFrame.DeskTray
             openData.Click += delegate { OpenPath(_store.DataDir); };
             menu.Items.Add(openData);
 
+            Forms.ToolStripMenuItem syncNow = new Forms.ToolStripMenuItem("立即同步云端");
+            syncNow.Click += delegate
+            {
+                Dispatcher.BeginInvoke(new Action(TriggerCloudSync));
+            };
+            menu.Items.Add(syncNow);
+
+            Forms.ToolStripMenuItem openWeb = new Forms.ToolStripMenuItem("打开手机端页面");
+            openWeb.Click += delegate { OpenPath("https://tray.justframe.dev"); };
+            menu.Items.Add(openWeb);
+
             menu.Items.Add(new Forms.ToolStripSeparator());
 
             Forms.ToolStripMenuItem autoStart = new Forms.ToolStripMenuItem("开机自启");
@@ -1203,6 +1266,11 @@ namespace JustFrame.DeskTray
             UpdateDropModeVisual();
             UpdateClockText();
             _clockTimer.Start();
+            if (_config.SyncEnabled && !string.IsNullOrEmpty(_config.SyncToken))
+            {
+                _syncTimer.Start();
+                TriggerCloudSync();
+            }
         }
 
         private void BuildDatePopup()
@@ -1422,9 +1490,11 @@ namespace JustFrame.DeskTray
             if (_datePopupTargetTodo != null)
             {
                 _datePopupTargetTodo.DueDate = dueDate;
+                _datePopupTargetTodo.Touch();
                 _datePopupTargetTodo = null;
                 _store.SaveTodos(_todos);
                 RefreshTodoList();
+                ScheduleSync();
                 return;
             }
             _pendingDueDate = dueDate;
@@ -1456,6 +1526,10 @@ namespace JustFrame.DeskTray
             List<TodoItem> anytimeItems = new List<TodoItem>();
             foreach (TodoItem t in _todos)
             {
+                if (t.Deleted)
+                {
+                    continue;
+                }
                 DateTime dt;
                 if (TodoItem.TryParseDueDate(t.DueDate, out dt))
                 {
@@ -1558,8 +1632,10 @@ namespace JustFrame.DeskTray
             checkBox.MouseLeftButtonUp += delegate
             {
                 item.Done = !item.Done;
+                item.Touch();
                 _store.SaveTodos(_todos);
                 RefreshTodoList();
+                ScheduleSync();
             };
             Grid.SetColumn(checkBox, 0);
             grid.Children.Add(checkBox);
@@ -1586,7 +1662,9 @@ namespace JustFrame.DeskTray
                     if (!string.IsNullOrEmpty(next))
                     {
                         item.Text = next;
+                        item.Touch();
                         _store.SaveTodos(_todos);
+                        ScheduleSync();
                     }
                     _editingTodoId = null;
                     RefreshTodoList();
@@ -1738,8 +1816,10 @@ namespace JustFrame.DeskTray
                 clearDateMi.Click += delegate
                 {
                     item.DueDate = null;
+                    item.Touch();
                     _store.SaveTodos(_todos);
                     RefreshTodoList();
+                    ScheduleSync();
                 };
                 menu.Items.Add(clearDateMi);
             }
@@ -1749,8 +1829,10 @@ namespace JustFrame.DeskTray
             pinMi.Click += delegate
             {
                 item.Pinned = !item.Pinned;
+                item.Touch();
                 _store.SaveTodos(_todos);
                 RefreshTodoList();
+                ScheduleSync();
             };
             menu.Items.Add(pinMi);
 
@@ -1767,9 +1849,11 @@ namespace JustFrame.DeskTray
             delMi.Header = "删除";
             delMi.Click += delegate
             {
-                _todos.Remove(item);
+                item.Deleted = true;
+                item.Touch();
                 _store.SaveTodos(_todos);
                 RefreshTodoList();
+                ScheduleSync();
             };
             menu.Items.Add(delMi);
 
@@ -2522,12 +2606,81 @@ namespace JustFrame.DeskTray
             {
                 _store.SaveNotes(_config.ActiveNoteTab, _notesBox.Text);
                 _notesStatusText.Text = "已保存";
+                ScheduleSync();
             }
             catch (Exception ex)
             {
                 _store.LogError(ex);
                 _notesStatusText.Text = "保存失败";
             }
+        }
+
+        private void ScheduleSync()
+        {
+            if (!_config.SyncEnabled || string.IsNullOrEmpty(_config.SyncToken) || _syncDebounceTimer == null)
+            {
+                return;
+            }
+            _syncDebounceTimer.Stop();
+            _syncDebounceTimer.Start();
+        }
+
+        private void TriggerCloudSync()
+        {
+            if (!_config.SyncEnabled || string.IsNullOrEmpty(_config.SyncToken) || _syncClient == null)
+            {
+                return;
+            }
+            if (_syncStatusBtn != null)
+            {
+                _syncStatusBtn.Visibility = Visibility.Visible;
+                _syncStatusBtn.Content = "同步中";
+                _syncStatusBtn.Foreground = BrushTextSecondary;
+            }
+
+            _suppressInboxSync = true;
+            _syncClient.RunAsync(_config.SyncUrl, _config.SyncToken, _todos, delegate (SyncResult result)
+            {
+                Dispatcher.BeginInvoke(new Action(delegate
+                {
+                    _suppressInboxSync = false;
+                    if (result.Ok)
+                    {
+                        _lastSyncTime = DateTime.Now;
+                        if (_syncStatusBtn != null)
+                        {
+                            _syncStatusBtn.Content = "已同步";
+                            _syncStatusBtn.Foreground = BrushAccent;
+                            _syncStatusBtn.ToolTip = string.Format("上次同步: {0:HH:mm:ss}（{1}）", _lastSyncTime, _config.SyncUrl);
+                        }
+                        if (result.TodosChanged && result.MergedTodos != null && _editingTodoId == null)
+                        {
+                            _todos = result.MergedTodos;
+                            RefreshTodoList();
+                        }
+                        if (result.NotesChanged && !(_notesBox.IsKeyboardFocused && _notesSaveTimer.IsEnabled))
+                        {
+                            _suppressNoteSave = true;
+                            _notesBox.Text = _store.LoadNotes(_config.ActiveNoteTab);
+                            _suppressNoteSave = false;
+                            UpdateNotesBackdrop();
+                        }
+                        if (result.InboxChanged)
+                        {
+                            RefreshInboxList();
+                        }
+                    }
+                    else
+                    {
+                        if (_syncStatusBtn != null)
+                        {
+                            _syncStatusBtn.Content = "离线";
+                            _syncStatusBtn.Foreground = BrushDueOverdue;
+                            _syncStatusBtn.ToolTip = string.Format("同步失败: {0}", result.Message);
+                        }
+                    }
+                }));
+            });
         }
 
         private void OnWindowGeometryChanged(object sender, EventArgs e)
@@ -2580,6 +2733,8 @@ namespace JustFrame.DeskTray
             }
 
             _clockTimer.Stop();
+            if (_syncTimer != null) _syncTimer.Stop();
+            if (_syncDebounceTimer != null) _syncDebounceTimer.Stop();
             FlushNotes();
             SaveCurrentConfig();
 

@@ -1,0 +1,27 @@
+{
+  "name": "justframe-desktray",
+  "main": "src/worker.js",
+  "compatibility_date": "2025-12-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "routes": [
+    {
+      "pattern": "tray.justframe.dev",
+      "custom_domain": true
+    },
+    {
+      "pattern": "api.justframe.dev",
+      "custom_domain": true
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "justframe-tray-db",
+      "database_id": "e9642d80-b715-41b2-8d6a-5304fd4805ad"
+    }
+  ]
+}

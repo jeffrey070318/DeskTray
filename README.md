@@ -42,3 +42,22 @@
 | `data\todos.json` | 待办事项数据 |
 | `data\学业.md` / `RM.md` / `其他.md` | 思路速记三个分类对应的 Markdown 文件（首次升级保留原 `notes.md` 并迁入 `其他.md`） |
 | `data\inbox\` | 待处理文件真实暂存目录 |
+| `data\sync_state.json` | 云端双向同步哈希与版本状态（自动生成） |
+
+## 云端同步与移动端 PWA
+
+`cloud/` 目录包含基于 **Cloudflare Workers + D1 + Static Assets** 的同步接口与移动端液态玻璃 PWA（免费额度内零费用、无需绑卡）：
+
+- 手机端：`https://tray.justframe.dev`（浏览器「安装应用 / 添加到主屏幕」即可独立全屏使用）
+- 同步接口：`https://api.justframe.dev`（需 Bearer Token 鉴权，口令仅存于 Worker Secret 与本地 `data\config.json`）
+- 桌面端在 `data\config.json` 配置 `SyncEnabled: true`、`SyncUrl` 与 `SyncToken` 后自动启用后台增量同步（每 30s 及改动 1.5s 后触发）。
+- 轻量文件上限：单文件 `≤ 2 MB`（手机拍照超 `1.6 MB` 自动压缩为 JPEG 上传）。
+
+```powershell
+cd cloud
+npm install
+npx wrangler login
+npx wrangler d1 execute justframe-tray-db --remote --file=./schema.sql
+npx wrangler secret put SYNC_TOKEN
+npx wrangler deploy
+```

@@ -5,3 +5,6 @@ data/
 .vs/
 bin/
 obj/
+cloud/node_modules/
+cloud/.wrangler/
+cloud/.dev.vars

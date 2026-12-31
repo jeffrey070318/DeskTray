@@ -69,6 +69,15 @@ namespace JustFrame.DeskTray
         [DataMember]
         public string ActiveNoteTab;
 
+        [DataMember]
+        public string SyncUrl;
+
+        [DataMember]
+        public string SyncToken;
+
+        [DataMember]
+        public bool SyncEnabled;
+
         public AppConfig()
         {
             Left = -1;
@@ -89,6 +98,9 @@ namespace JustFrame.DeskTray
             TodoDdlRowRatio = 1.45;
             TodoAnytimeRowRatio = 1.0;
             ActiveNoteTab = DataStore.NoteTabs[0];
+            SyncUrl = "https://api.justframe.dev";
+            SyncToken = string.Empty;
+            SyncEnabled = false;
         }
 
         public void Normalize()
@@ -108,6 +120,9 @@ namespace JustFrame.DeskTray
             if (TodoDdlRowRatio < 0.2) TodoDdlRowRatio = 1.45;
             if (TodoAnytimeRowRatio < 0.2) TodoAnytimeRowRatio = 1.0;
             ActiveNoteTab = DataStore.NormalizeNoteTab(ActiveNoteTab);
+            if (string.IsNullOrEmpty(SyncUrl)) SyncUrl = "https://api.justframe.dev";
+            SyncUrl = SyncUrl.Trim().TrimEnd('/');
+            if (SyncToken == null) SyncToken = string.Empty;
         }
     }
 
@@ -132,6 +147,12 @@ namespace JustFrame.DeskTray
         [DataMember]
         public string DueDate;
 
+        [DataMember]
+        public string UpdatedAt;
+
+        [DataMember]
+        public bool Deleted;
+
         private static readonly Regex TrailingDaysRegex = new Regex(@"\s+@(\d{1,4})[dD]$", RegexOptions.Compiled);
         private static readonly Regex TrailingFullDateRegex = new Regex(@"\s+@(\d{4})-(\d{1,2})-(\d{1,2})$", RegexOptions.Compiled);
         private static readonly Regex TrailingShortDateRegex = new Regex(@"\s+@(\d{1,2})[./-](\d{1,2})$", RegexOptions.Compiled);
@@ -140,8 +161,20 @@ namespace JustFrame.DeskTray
         {
             Id = Guid.NewGuid().ToString("N");
             Text = string.Empty;
-            CreatedAt = DateTime.UtcNow.ToString("o");
+            CreatedAt = FormatUtcIso(DateTime.UtcNow);
+            UpdatedAt = CreatedAt;
             DueDate = null;
+            Deleted = false;
+        }
+
+        public static string FormatUtcIso(DateTime utc)
+        {
+            return utc.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
+        }
+
+        public void Touch()
+        {
+            UpdatedAt = FormatUtcIso(DateTime.UtcNow);
         }
 
         public static bool TryParseDueDate(string dueDate, out DateTime dt)
@@ -235,6 +268,57 @@ namespace JustFrame.DeskTray
         }
     }
 
+    [DataContract]
+    internal class NoteSyncRecord
+    {
+        [DataMember]
+        public string Tab;
+
+        [DataMember]
+        public string UpdatedAt;
+
+        [DataMember]
+        public string Sha256;
+    }
+
+    [DataContract]
+    internal class InboxSyncRecord
+    {
+        [DataMember]
+        public string Name;
+
+        [DataMember]
+        public string Sha256;
+
+        [DataMember]
+        public string UpdatedAt;
+
+        [DataMember]
+        public bool Deleted;
+    }
+
+    [DataContract]
+    internal class SyncState
+    {
+        [DataMember]
+        public List<NoteSyncRecord> NoteRecords;
+
+        [DataMember]
+        public List<InboxSyncRecord> InboxRecords;
+
+        public SyncState()
+        {
+            NoteRecords = new List<NoteSyncRecord>();
+            InboxRecords = new List<InboxSyncRecord>();
+        }
+
+        public void Normalize()
+        {
+            if (NoteRecords == null) NoteRecords = new List<NoteSyncRecord>();
+            if (InboxRecords == null) InboxRecords = new List<InboxSyncRecord>();
+        }
+    }
+
     internal class InboxEntry
     {
         public string Name;
@@ -257,6 +341,7 @@ namespace JustFrame.DeskTray
         public string TodosPath;
         public string NotesPath;
         public string InboxDir;
+        public string SyncStatePath;
         public string ErrorLogPath;
 
         public DataStore(string baseDir)
@@ -266,6 +351,7 @@ namespace JustFrame.DeskTray
             TodosPath = Path.Combine(DataDir, "todos.json");
             NotesPath = Path.Combine(DataDir, "notes.md");
             InboxDir = Path.Combine(DataDir, "inbox");
+            SyncStatePath = Path.Combine(DataDir, "sync_state.json");
             ErrorLogPath = Path.Combine(DataDir, "error.log");
             EnsureLayout();
         }
@@ -340,12 +426,90 @@ namespace JustFrame.DeskTray
         public List<TodoItem> LoadTodos()
         {
             List<TodoItem> items = LoadJson<List<TodoItem>>(TodosPath);
-            return items != null ? items : new List<TodoItem>();
+            if (items == null)
+            {
+                return new List<TodoItem>();
+            }
+            DateTime cutoff = DateTime.UtcNow.AddDays(-30);
+            List<TodoItem> cleaned = new List<TodoItem>();
+            foreach (TodoItem item in items)
+            {
+                if (item == null || string.IsNullOrEmpty(item.Id))
+                {
+                    continue;
+                }
+                DateTime createdDt;
+                if (DateTime.TryParse(item.CreatedAt, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out createdDt))
+                {
+                    item.CreatedAt = TodoItem.FormatUtcIso(createdDt);
+                }
+                else
+                {
+                    item.CreatedAt = TodoItem.FormatUtcIso(DateTime.UtcNow);
+                }
+                DateTime updatedDt;
+                if (!string.IsNullOrEmpty(item.UpdatedAt)
+                    && DateTime.TryParse(item.UpdatedAt, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out updatedDt))
+                {
+                    item.UpdatedAt = TodoItem.FormatUtcIso(updatedDt);
+                }
+                else
+                {
+                    item.UpdatedAt = item.CreatedAt;
+                    updatedDt = createdDt;
+                }
+                if (item.Deleted && updatedDt.ToUniversalTime() < cutoff)
+                {
+                    continue;
+                }
+                cleaned.Add(item);
+            }
+            return cleaned;
         }
 
         public void SaveTodos(List<TodoItem> items)
         {
             SaveJson<List<TodoItem>>(TodosPath, items);
+        }
+
+        public SyncState LoadSyncState()
+        {
+            SyncState st = LoadJson<SyncState>(SyncStatePath);
+            if (st == null)
+            {
+                return new SyncState();
+            }
+            st.Normalize();
+            return st;
+        }
+
+        public void SaveSyncState(SyncState state)
+        {
+            state.Normalize();
+            SaveJson<SyncState>(SyncStatePath, state);
+        }
+
+        public void SaveInboxFileBytes(string name, byte[] bytes, DateTime utcModified)
+        {
+            Directory.CreateDirectory(InboxDir);
+            string target = Path.Combine(InboxDir, name);
+            string tmp = target + ".sync.tmp";
+            File.WriteAllBytes(tmp, bytes);
+            if (File.Exists(target))
+            {
+                File.Replace(tmp, target, null);
+            }
+            else
+            {
+                File.Move(tmp, target);
+            }
+            try
+            {
+                File.SetLastWriteTimeUtc(target, utcModified);
+            }
+            catch
+            {
+            }
         }
 
         public string LoadNotes(string tabName)

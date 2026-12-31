@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#1C703E">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="JustFrame">
+  <title>JustFrame</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon.svg">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="bg-orb orb-a"></div>
+  <div class="bg-orb orb-b"></div>
+  <div class="bg-orb orb-c"></div>
+
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="glass-pill brand-pill">
+        <span class="status-ring"><span id="syncDot" class="status-dot"></span></span>
+        <span class="brand-name">JustFrame</span>
+        <span id="clockText" class="clock-chip">--:--</span>
+      </div>
+      <div class="glass-pill top-actions">
+        <button id="syncBtn" class="icon-btn" title="立即同步" aria-label="立即同步">同步</button>
+        <button id="settingsBtn" class="icon-btn" title="设置" aria-label="设置">设置</button>
+      </div>
+    </header>
+
+    <main class="view-area">
+      <section id="viewTodo" class="view active">
+        <form id="todoAddForm" class="glass-card add-bar">
+          <input id="todoInput" type="text" placeholder="添加待办... (支持 @3d 或 @1/15)" autocomplete="off">
+          <button id="newDateBtn" type="button" class="mini-pill-btn">日期</button>
+          <button type="submit" class="accent-pill-btn">加</button>
+        </form>
+
+        <div class="section-head">
+          <div class="glass-pill sub-pill"><span>DDL</span><span id="ddlCount" class="count-chip">0</span></div>
+          <button id="clearDoneBtn" type="button" class="glass-pill link-pill">清已完成</button>
+        </div>
+        <div id="ddlList" class="item-list"></div>
+
+        <div class="section-head mt-14">
+          <div class="glass-pill sub-pill"><span>RightNow</span><span id="anytimeCount" class="count-chip">0</span></div>
+        </div>
+        <div id="anytimeList" class="item-list"></div>
+      </section>
+
+      <section id="viewNotes" class="view">
+        <div class="notes-header">
+          <div class="glass-pill sub-pill">
+            <span>思路</span>
+            <span id="noteStatus" class="count-chip">已保存</span>
+          </div>
+          <div id="noteSeg" class="glass-pill seg-control" role="tablist">
+            <div id="noteThumb" class="seg-thumb"></div>
+            <button type="button" class="seg-btn active" data-tab="学业">学业</button>
+            <button type="button" class="seg-btn" data-tab="RM">RM</button>
+            <button type="button" class="seg-btn" data-tab="其他">其他</button>
+          </div>
+        </div>
+        <div class="glass-card notes-card">
+          <textarea id="notesEditor" placeholder="点击记录思路或临时草稿..."></textarea>
+        </div>
+      </section>
+
+      <section id="viewInbox" class="view">
+        <div class="section-head">
+          <div class="glass-pill sub-pill"><span>待处理文件</span><span id="inboxCount" class="count-chip">0</span></div>
+          <label class="glass-pill link-pill upload-label">
+            上传文件 / 图片
+            <input id="fileInput" type="file" multiple hidden>
+          </label>
+        </div>
+        <div id="inboxTip" class="inbox-tip">单文件上限 2 MB；手机照片超 1.6 MB 自动压缩上传</div>
+        <div id="inboxList" class="item-list"></div>
+      </section>
+    </main>
+
+    <nav class="bottom-nav glass-pill">
+      <button type="button" class="nav-btn active" data-view="Todo">待办</button>
+      <button type="button" class="nav-btn" data-view="Notes">思路</button>
+      <button type="button" class="nav-btn" data-view="Inbox">文件</button>
+    </nav>
+  </div>
+
+  <div id="dateModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="glass-card modal-card">
+      <div class="modal-title">选择截止日期</div>
+      <div class="quick-dates">
+        <button type="button" class="mini-pill-btn" data-offset="0">今天</button>
+        <button type="button" class="mini-pill-btn" data-offset="1">明天</button>
+        <button type="button" class="mini-pill-btn" data-offset="3">+3天</button>
+        <button type="button" class="mini-pill-btn" data-offset="7">+7天</button>
+        <button type="button" class="mini-pill-btn danger-text" data-offset="clear">清除</button>
+      </div>
+      <input id="datePickerInput" type="date" class="date-native">
+      <div class="modal-actions">
+        <button id="dateCancelBtn" type="button" class="mini-pill-btn">取消</button>
+        <button id="dateOkBtn" type="button" class="accent-pill-btn">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="tokenModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="glass-card modal-card">
+      <div class="modal-title">连接 JustFrame 云端同步</div>
+      <div class="field-group">
+        <label for="apiUrlInput">接口地址</label>
+        <input id="apiUrlInput" type="url" value="https://api.justframe.dev" placeholder="https://api.justframe.dev">
+      </div>
+      <div class="field-group">
+        <label for="tokenInput">访问口令（SYNC_TOKEN）</label>
+        <input id="tokenInput" type="password" placeholder="粘贴口令完成配对">
+      </div>
+      <div id="tokenErr" class="error-text hidden"></div>
+      <div class="modal-actions">
+        <button id="tokenCancelBtn" type="button" class="mini-pill-btn">关闭</button>
+        <button id="tokenSaveBtn" type="button" class="accent-pill-btn">保存并同步</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="previewModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="glass-card modal-card preview-card">
+      <div id="previewName" class="modal-title ellipsis"></div>
+      <img id="previewImg" class="preview-img" alt="预览">
+      <div class="modal-actions">
+        <button id="previewCloseBtn" type="button" class="mini-pill-btn">关闭</button>
+        <a id="previewDownload" class="accent-pill-btn link-reset" download>下载</a>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
