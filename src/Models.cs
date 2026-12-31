@@ -85,9 +85,9 @@ namespace JustFrame.DeskTray
             Width = 680;
             Height = 560;
             TintAlpha = 28;
-            BaseR = 253;
-            BaseG = 249;
-            BaseB = 242;
+            BaseR = 248;
+            BaseG = 240;
+            BaseB = 226;
             DropMode = "move";
             IsLocked = false;
             TodoRowRatio = 1.2;
@@ -108,9 +108,9 @@ namespace JustFrame.DeskTray
             if (Width < 520) Width = 680;
             if (Height < 360) Height = 560;
             if (TintAlpha < 0 || TintAlpha > 216) TintAlpha = 28;
-            if (BaseR < 0 || BaseR > 255) BaseR = 253;
-            if (BaseG < 0 || BaseG > 255) BaseG = 249;
-            if (BaseB < 0 || BaseB > 255) BaseB = 242;
+            if (BaseR < 0 || BaseR > 255) BaseR = 248;
+            if (BaseG < 0 || BaseG > 255) BaseG = 240;
+            if (BaseB < 0 || BaseB > 255) BaseB = 226;
             if (DropMode != "move" && DropMode != "copy") DropMode = "move";
             if (TodoRowRatio < 0.2) TodoRowRatio = 1.2;
             if (NotesRowRatio < 0.2) NotesRowRatio = 1.0;

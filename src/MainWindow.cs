@@ -111,23 +111,23 @@ namespace JustFrame.DeskTray
         private TextBlock _inboxEmptyText;
         private StackPanel _inboxListPanel;
 
-        private static readonly System.Windows.Media.Brush BrushTextPrimary = CreateBrush(255, 17, 42, 24);
-        private static readonly System.Windows.Media.Brush BrushTextSecondary = CreateBrush(255, 30, 64, 40);
-        private static readonly System.Windows.Media.Brush BrushTextMuted = CreateBrush(240, 48, 84, 57);
-        private static readonly System.Windows.Media.Brush BrushAccent = CreateBrush(255, 28, 112, 62);
+        private static readonly System.Windows.Media.Brush BrushTextPrimary = CreateBrush(255, 45, 34, 26);
+        private static readonly System.Windows.Media.Brush BrushTextSecondary = CreateBrush(255, 86, 67, 52);
+        private static readonly System.Windows.Media.Brush BrushTextMuted = CreateBrush(230, 126, 104, 86);
+        private static readonly System.Windows.Media.Brush BrushAccent = CreateBrush(255, 148, 98, 56);
         private static readonly System.Windows.Media.Brush BrushCardBg = System.Windows.Media.Brushes.Transparent;
-        private static readonly System.Windows.Media.Brush BrushCardBorder = CreateBrush(96, 30, 64, 40);
-        private static readonly System.Windows.Media.Brush BrushDropBorder = CreateBrush(225, 28, 112, 62);
+        private static readonly System.Windows.Media.Brush BrushCardBorder = CreateBrush(92, 118, 92, 68);
+        private static readonly System.Windows.Media.Brush BrushDropBorder = CreateBrush(225, 148, 98, 56);
         private static readonly System.Windows.Media.Brush BrushInputBg = System.Windows.Media.Brushes.Transparent;
-        private static readonly System.Windows.Media.Brush BrushHoverBg = CreateBrush(28, 28, 112, 62);
+        private static readonly System.Windows.Media.Brush BrushHoverBg = CreateBrush(30, 148, 98, 56);
         private static readonly System.Windows.Media.Brush BrushDueSoon = CreateBrush(255, 178, 92, 14);
         private static readonly System.Windows.Media.Brush BrushDueOverdue = CreateBrush(255, 182, 48, 48);
-        private static readonly System.Windows.Media.Brush BrushDueNormal = CreateBrush(255, 30, 64, 40);
-        private static readonly System.Windows.Media.Brush BrushDueNormalBg = CreateBrush(28, 28, 112, 62);
+        private static readonly System.Windows.Media.Brush BrushDueNormal = CreateBrush(255, 86, 67, 52);
+        private static readonly System.Windows.Media.Brush BrushDueNormalBg = CreateBrush(28, 148, 98, 56);
         private static readonly System.Windows.Media.Brush BrushDueSoonBg = CreateBrush(40, 184, 98, 18);
         private static readonly System.Windows.Media.Brush BrushDueOverdueBg = CreateBrush(36, 186, 52, 52);
-        private static readonly System.Windows.Media.Brush BrushMicroPillBg = CreateBrush(30, 28, 112, 62);
-        private static readonly System.Windows.Media.Brush BrushDateSelectedBg = CreateBrush(48, 28, 112, 62);
+        private static readonly System.Windows.Media.Brush BrushMicroPillBg = CreateBrush(28, 148, 98, 56);
+        private static readonly System.Windows.Media.Brush BrushDateSelectedBg = CreateBrush(48, 148, 98, 56);
         private static readonly System.Windows.Media.Brush BrushGlassPill = CreateLiquidGlassBrush(208, 158, 182);
         private static readonly System.Windows.Media.Brush BrushGlassChip = CreateLiquidGlassBrush(216, 174, 196);
         private static readonly System.Windows.Media.Brush BrushGlassChipHover = CreateLiquidGlassBrush(238, 206, 224);
@@ -339,7 +339,7 @@ namespace JustFrame.DeskTray
             _modeRing.Height = 13;
             _modeRing.CornerRadius = new CornerRadius(6.5);
             _modeRing.Margin = new Thickness(0, 0, 7, 0);
-            _modeRing.Background = CreateBrush(44, 28, 112, 62);
+            _modeRing.Background = CreateBrush(42, 148, 98, 56);
             _modeRing.VerticalAlignment = VerticalAlignment.Center;
 
             _modeDot = new Ellipse();
@@ -403,7 +403,7 @@ namespace JustFrame.DeskTray
             Border sep = new Border();
             sep.Width = 1;
             sep.Height = 12;
-            sep.Background = CreateBrush(64, 38, 74, 48);
+            sep.Background = CreateBrush(64, 110, 84, 62);
             sep.Margin = new Thickness(4, 0, 4, 0);
             sep.VerticalAlignment = VerticalAlignment.Center;
             right.Children.Add(sep);
@@ -527,7 +527,7 @@ namespace JustFrame.DeskTray
             grip.Height = 3;
             grip.CornerRadius = new CornerRadius(1.5);
             grip.Background = CreateBrush(145, 255, 255, 255);
-            grip.BorderBrush = CreateBrush(72, 38, 74, 48);
+            grip.BorderBrush = CreateBrush(72, 110, 84, 62);
             grip.BorderThickness = new Thickness(0.5);
             grip.HorizontalAlignment = HorizontalAlignment.Center;
             grip.VerticalAlignment = VerticalAlignment.Center;
@@ -567,7 +567,7 @@ namespace JustFrame.DeskTray
             grip.Height = 30;
             grip.CornerRadius = new CornerRadius(1.5);
             grip.Background = CreateBrush(145, 255, 255, 255);
-            grip.BorderBrush = CreateBrush(72, 38, 74, 48);
+            grip.BorderBrush = CreateBrush(72, 110, 84, 62);
             grip.BorderThickness = new Thickness(0.5);
             grip.HorizontalAlignment = HorizontalAlignment.Center;
             grip.VerticalAlignment = VerticalAlignment.Center;
@@ -885,9 +885,9 @@ namespace JustFrame.DeskTray
             noteTabThumb.Height = 20;
             noteTabThumb.HorizontalAlignment = HorizontalAlignment.Left;
             noteTabThumb.CornerRadius = new CornerRadius(8);
-            noteTabThumb.Background = CreateBrush(52, 28, 112, 62);
+            noteTabThumb.Background = CreateBrush(46, 148, 98, 56);
             noteTabThumb.BorderThickness = new Thickness(0.8);
-            noteTabThumb.BorderBrush = CreateBrush(115, 28, 112, 62);
+            noteTabThumb.BorderBrush = CreateBrush(115, 148, 98, 56);
             noteTabThumb.RenderTransform = _noteTabThumbTransform;
             Grid.SetColumnSpan(noteTabThumb, DataStore.NoteTabs.Length);
             segGrid.Children.Add(noteTabThumb);
@@ -1379,7 +1379,7 @@ namespace JustFrame.DeskTray
 
             int offset = ((int)first.DayOfWeek + 6) % 7;
             DateTime today = DateTime.Today;
-            System.Windows.Media.Brush otherMonthBrush = CreateBrush(115, 56, 94, 65);
+            System.Windows.Media.Brush otherMonthBrush = CreateBrush(115, 132, 108, 88);
 
             _calDaysGrid.Children.Clear();
             for (int i = 0; i < 42; i++)
@@ -1614,8 +1614,8 @@ namespace JustFrame.DeskTray
             checkBox.Height = 15;
             checkBox.CornerRadius = new CornerRadius(4.5);
             checkBox.BorderThickness = new Thickness(1);
-            checkBox.BorderBrush = item.Done ? BrushAccent : CreateBrush(180, 47, 82, 55);
-            checkBox.Background = item.Done ? CreateBrush(225, 46, 125, 79) : BrushTransparent;
+            checkBox.BorderBrush = item.Done ? BrushAccent : CreateBrush(175, 115, 88, 65);
+            checkBox.Background = item.Done ? CreateBrush(225, 148, 98, 56) : BrushTransparent;
             checkBox.Margin = new Thickness(0, 1, 7, 0);
             checkBox.VerticalAlignment = VerticalAlignment.Center;
             checkBox.Cursor = Cursors.Hand;
@@ -2484,10 +2484,10 @@ namespace JustFrame.DeskTray
 
         private void UpdateModeVisuals()
         {
-            _modeDot.Fill = _isTopmost ? BrushAccent : CreateBrush(215, 42, 92, 58);
+            _modeDot.Fill = _isTopmost ? BrushAccent : CreateBrush(215, 132, 88, 52);
             if (_modeRing != null)
             {
-                _modeRing.Background = _isTopmost ? CreateBrush(64, 28, 112, 62) : CreateBrush(36, 42, 92, 58);
+                _modeRing.Background = _isTopmost ? CreateBrush(64, 148, 98, 56) : CreateBrush(36, 132, 88, 52);
             }
             _pinBtn.Foreground = _isTopmost ? BrushAccent : BrushTextSecondary;
             _lockBtn.Foreground = _config.IsLocked ? BrushAccent : BrushTextSecondary;
@@ -2836,10 +2836,10 @@ namespace JustFrame.DeskTray
                 "<Thumb>" +
                 "<Thumb.Template>" +
                 "<ControlTemplate TargetType='Thumb'>" +
-                "<Border x:Name='tb' Background='#551C4A2B' CornerRadius='2.5'/>" +
+                "<Border x:Name='tb' Background='#55785A40' CornerRadius='2.5'/>" +
                 "<ControlTemplate.Triggers>" +
                 "<Trigger Property='IsMouseOver' Value='True'>" +
-                "<Setter TargetName='tb' Property='Background' Value='#951C4A2B'/>" +
+                "<Setter TargetName='tb' Property='Background' Value='#95785A40'/>" +
                 "</Trigger>" +
                 "</ControlTemplate.Triggers>" +
                 "</ControlTemplate>" +
@@ -2865,9 +2865,9 @@ namespace JustFrame.DeskTray
             System.Windows.Media.LinearGradientBrush brush = new System.Windows.Media.LinearGradientBrush();
             brush.StartPoint = new System.Windows.Point(0, 0);
             brush.EndPoint = new System.Windows.Point(0.15, 1);
-            brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(topA, 255, 255, 252), 0.0));
-            brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(midA, 252, 249, 242), 0.42));
-            brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(botA, 245, 242, 232), 1.0));
+            brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(topA, 255, 252, 245), 0.0));
+            brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(midA, 249, 242, 229), 0.42));
+            brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(botA, 240, 230, 213), 1.0));
             brush.Freeze();
             return brush;
         }
@@ -2879,7 +2879,7 @@ namespace JustFrame.DeskTray
             brush.EndPoint = new System.Windows.Point(1, 1);
             brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(whiteA, 255, 255, 255), 0.0));
             brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(midWhiteA, 255, 255, 255), 0.48));
-            brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(mossA, 40, 82, 52), 1.0));
+            brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(mossA, 118, 92, 68), 1.0));
             brush.Freeze();
             return brush;
         }
@@ -2903,7 +2903,7 @@ namespace JustFrame.DeskTray
             brush.EndPoint = new System.Windows.Point(1, 0);
             brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(0, 255, 255, 255), 0.0));
             brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(118, 255, 255, 255), 0.25));
-            brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(85, 40, 84, 54), 0.5));
+            brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(85, 124, 96, 70), 0.5));
             brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(118, 255, 255, 255), 0.75));
             brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(0, 255, 255, 255), 1.0));
             brush.Freeze();
@@ -2917,7 +2917,7 @@ namespace JustFrame.DeskTray
             brush.EndPoint = new System.Windows.Point(0, 1);
             brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(0, 255, 255, 255), 0.0));
             brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(118, 255, 255, 255), 0.25));
-            brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(85, 40, 84, 54), 0.5));
+            brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(85, 124, 96, 70), 0.5));
             brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(118, 255, 255, 255), 0.75));
             brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(0, 255, 255, 255), 1.0));
             brush.Freeze();
@@ -2936,7 +2936,7 @@ namespace JustFrame.DeskTray
             System.Windows.Media.LinearGradientBrush brush = new System.Windows.Media.LinearGradientBrush();
             brush.StartPoint = new System.Windows.Point(0, 0);
             brush.EndPoint = new System.Windows.Point(0.25, 1);
-            brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(topA, 255, 255, 252), 0.0));
+            brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(topA, 255, 252, 245), 0.0));
             brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(midA, (byte)r, (byte)g, (byte)b), 0.45));
             brush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(botA, (byte)Math.Max(0, r - 6), (byte)Math.Max(0, g - 6), (byte)Math.Max(0, b - 8)), 1.0));
             brush.Freeze();
