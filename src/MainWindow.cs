@@ -148,6 +148,7 @@ namespace JustFrame.DeskTray
 
             InitWindowProperties();
             InstallSlimScrollBarStyle();
+            InstallLiquidGlassOverlayStyles();
             InitTimers();
             BuildUi();
             BuildDatePopup();
@@ -2857,6 +2858,106 @@ namespace JustFrame.DeskTray
             if (sbStyle != null)
             {
                 Resources.Add(typeof(ScrollBar), sbStyle);
+            }
+        }
+
+        /* 注入全局应用程序级资源，使独立 PopupRoot 下的右键菜单与提示框同步为暖米色液态玻璃 */
+        private void InstallLiquidGlassOverlayStyles()
+        {
+            const string xaml =
+                "<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' " +
+                "xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>" +
+                "<LinearGradientBrush x:Key='JfGlassMenuBg' StartPoint='0,0' EndPoint='0.15,1'>" +
+                "<GradientStop Color='#F4FFFDF7' Offset='0.0'/>" +
+                "<GradientStop Color='#EAF8EFE0' Offset='0.45'/>" +
+                "<GradientStop Color='#F0EDE0CA' Offset='1.0'/>" +
+                "</LinearGradientBrush>" +
+                "<LinearGradientBrush x:Key='JfGlassMenuRim' StartPoint='0,0' EndPoint='1,1'>" +
+                "<GradientStop Color='#EBFFFFFF' Offset='0.0'/>" +
+                "<GradientStop Color='#75FFFFFF' Offset='0.48'/>" +
+                "<GradientStop Color='#7A765C44' Offset='1.0'/>" +
+                "</LinearGradientBrush>" +
+                "<Style TargetType='ContextMenu'>" +
+                "<Setter Property='Background' Value='Transparent'/>" +
+                "<Setter Property='BorderThickness' Value='0'/>" +
+                "<Setter Property='HasDropShadow' Value='False'/>" +
+                "<Setter Property='SnapsToDevicePixels' Value='True'/>" +
+                "<Setter Property='UseLayoutRounding' Value='True'/>" +
+                "<Setter Property='TextOptions.TextFormattingMode' Value='Ideal'/>" +
+                "<Setter Property='Template'>" +
+                "<Setter.Value>" +
+                "<ControlTemplate TargetType='ContextMenu'>" +
+                "<Border CornerRadius='11' Padding='4' BorderThickness='1' " +
+                "Background='{StaticResource JfGlassMenuBg}' BorderBrush='{StaticResource JfGlassMenuRim}'>" +
+                "<StackPanel IsItemsHost='True' KeyboardNavigation.DirectionalNavigation='Cycle'/>" +
+                "</Border>" +
+                "</ControlTemplate>" +
+                "</Setter.Value>" +
+                "</Setter>" +
+                "</Style>" +
+                "<Style TargetType='MenuItem'>" +
+                "<Setter Property='OverridesDefaultStyle' Value='True'/>" +
+                "<Setter Property='Foreground' Value='#FF2D221A'/>" +
+                "<Setter Property='FontFamily' Value='Microsoft YaHei UI'/>" +
+                "<Setter Property='FontSize' Value='12.5'/>" +
+                "<Setter Property='Cursor' Value='Hand'/>" +
+                "<Setter Property='Template'>" +
+                "<Setter.Value>" +
+                "<ControlTemplate TargetType='MenuItem'>" +
+                "<Border x:Name='bg' CornerRadius='7' Background='Transparent' Padding='11,5.5,14,5.5' Margin='0,1,0,1'>" +
+                "<ContentPresenter ContentSource='Header' RecognizesAccessKey='True' VerticalAlignment='Center'/>" +
+                "</Border>" +
+                "<ControlTemplate.Triggers>" +
+                "<Trigger Property='IsHighlighted' Value='True'>" +
+                "<Setter TargetName='bg' Property='Background' Value='#2B946238'/>" +
+                "</Trigger>" +
+                "<Trigger Property='IsEnabled' Value='False'>" +
+                "<Setter Property='Foreground' Value='#907E6856'/>" +
+                "</Trigger>" +
+                "</ControlTemplate.Triggers>" +
+                "</ControlTemplate>" +
+                "</Setter.Value>" +
+                "</Setter>" +
+                "</Style>" +
+                "<Style x:Key='{x:Static MenuItem.SeparatorStyleKey}' TargetType='Separator'>" +
+                "<Setter Property='OverridesDefaultStyle' Value='True'/>" +
+                "<Setter Property='Margin' Value='8,3,8,3'/>" +
+                "<Setter Property='Height' Value='1'/>" +
+                "<Setter Property='Template'>" +
+                "<Setter.Value>" +
+                "<ControlTemplate TargetType='Separator'>" +
+                "<Border Height='1' Background='#367C6046'/>" +
+                "</ControlTemplate>" +
+                "</Setter.Value>" +
+                "</Setter>" +
+                "</Style>" +
+                "<Style TargetType='ToolTip'>" +
+                "<Setter Property='Background' Value='Transparent'/>" +
+                "<Setter Property='BorderThickness' Value='0'/>" +
+                "<Setter Property='HasDropShadow' Value='False'/>" +
+                "<Setter Property='Foreground' Value='#FF2D221A'/>" +
+                "<Setter Property='FontFamily' Value='Microsoft YaHei UI'/>" +
+                "<Setter Property='FontSize' Value='11.5'/>" +
+                "<Setter Property='SnapsToDevicePixels' Value='True'/>" +
+                "<Setter Property='UseLayoutRounding' Value='True'/>" +
+                "<Setter Property='TextOptions.TextFormattingMode' Value='Ideal'/>" +
+                "<Setter Property='Template'>" +
+                "<Setter.Value>" +
+                "<ControlTemplate TargetType='ToolTip'>" +
+                "<Border CornerRadius='9' Padding='8,5,8,5' BorderThickness='1' " +
+                "Background='{StaticResource JfGlassMenuBg}' BorderBrush='{StaticResource JfGlassMenuRim}'>" +
+                "<ContentPresenter/>" +
+                "</Border>" +
+                "</ControlTemplate>" +
+                "</Setter.Value>" +
+                "</Setter>" +
+                "</Style>" +
+                "</ResourceDictionary>";
+
+            ResourceDictionary dict = System.Windows.Markup.XamlReader.Parse(xaml) as ResourceDictionary;
+            if (dict != null && Application.Current != null)
+            {
+                Application.Current.Resources.MergedDictionaries.Add(dict);
             }
         }
 
